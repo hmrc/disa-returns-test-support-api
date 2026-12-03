@@ -23,6 +23,8 @@ import play.api.libs.json.{JsValue, Json}
 import play.api.libs.ws.JsonBodyWritables.writeableOf_JsValue
 import play.api.libs.ws.WSResponse
 import play.api.test.Helpers.await
+import uk.gov.hmrc.auth.core.AffinityGroup
+import uk.gov.hmrc.disareturnstestsupportapi.config.Constants.{AgentEnrolmentKey, EnrolmentKey}
 import utils.BaseIntegrationSpec
 import utils.TestConstants.{bearerToken, reportingWindowEnd, reportingWindowStart, validZReference}
 
@@ -58,9 +60,30 @@ trait AgentAuthorisationBehaviours { self: BaseIntegrationSpec =>
     ("generate test reconciliation report", () => generateReportRequest()),
     ("reporting window override", () => reportingWindowOverrideRequest())
   )
+  protected def affinityAuthorisationTests(enrolmentCheckEnabled: Boolean): Unit =
+    endpoints.foreach { case (name, request) =>
+      s"affinity authorisation for $name" should {
+        Seq(
+          "no enrolment"    -> None,
+          "agent enrolment" -> Some(AgentEnrolmentKey),
+          "DISA enrolment"  -> Some(EnrolmentKey)
+        ).foreach { case (description, enrolmentKey) =>
+          s"reject an Individual with $description" in {
+            stubAuth(affinityGroup = AffinityGroup.Individual, enrolmentCheckEnabled = enrolmentCheckEnabled, enrolmentKey = enrolmentKey)
+            val result = request()
+            result.status shouldBe UNAUTHORIZED
+            result.json   shouldBe unauthorised
+            verifyAgentDelegatedAuthRequested(times = 0)
+          }
+        }
+      }
+    }
+
 }
 
 class AgentAuthorisationISpec extends BaseIntegrationSpec with AgentAuthorisationBehaviours {
+
+  affinityAuthorisationTests(enrolmentCheckEnabled = true)
 
   override def config: Map[String, Any] =
     super.config ++ Map(
@@ -93,6 +116,8 @@ class AgentAuthorisationISpec extends BaseIntegrationSpec with AgentAuthorisatio
 
 class AgentAuthorisationEnrolmentCheckDisabledISpec extends BaseIntegrationSpec with AgentAuthorisationBehaviours {
 
+  affinityAuthorisationTests(enrolmentCheckEnabled = false)
+
   override def config: Map[String, Any] =
     super.config ++ Map(
       "features.enrolment-verification-enabled" -> false,
@@ -113,6 +138,8 @@ class AgentAuthorisationEnrolmentCheckDisabledISpec extends BaseIntegrationSpec 
 }
 
 class AgentAuthorisationDisabledISpec extends BaseIntegrationSpec with AgentAuthorisationBehaviours {
+
+  affinityAuthorisationTests(enrolmentCheckEnabled = true)
 
   override def config: Map[String, Any] =
     super.config ++ Map(
@@ -137,6 +164,8 @@ class AgentAuthorisationDisabledISpec extends BaseIntegrationSpec with AgentAuth
 }
 
 class AgentAuthorisationDisabledWithEnrolmentCheckDisabledISpec extends BaseIntegrationSpec with AgentAuthorisationBehaviours {
+
+  affinityAuthorisationTests(enrolmentCheckEnabled = false)
 
   override def config: Map[String, Any] =
     super.config ++ Map(
