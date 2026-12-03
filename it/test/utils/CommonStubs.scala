@@ -21,6 +21,7 @@ import com.github.tomakehurst.wiremock.client.WireMock._
 import play.api.http.Status
 import play.api.http.Status.OK
 import play.api.libs.json.Json
+import uk.gov.hmrc.auth.core.AffinityGroup
 import uk.gov.hmrc.disareturnstestsupportapi.config.Constants.{AgentEnrolmentKey, DelegatedAuthRule, EnrolmentKey, IdentifierKey}
 
 trait CommonStubs {
@@ -55,24 +56,33 @@ trait CommonStubs {
     )
   )
 
-  def stubAuth(zRef: String = TestConstants.validZReference): Unit = {
-    val validEnrolment =
-      s"""{
-      "authorisedEnrolments": [{
-        "key": "$EnrolmentKey",
-        "identifiers": [{ "key": "$IdentifierKey", "value": "$zRef" }],
-        "state": "Activated"
-      }],
-      "affinityGroup": "Organisation"
-      }"""
-
-    stubFor {
-      post("/auth/authorise")
-        .withRequestBody(equalToJson(enrolmentVerificationAuthRequest))
-        .willReturn {
-          aResponse.withStatus(OK).withBody(validEnrolment)
-        }
+  def stubAuth(
+    zRef:                  String = TestConstants.validZReference,
+    affinityGroup:         AffinityGroup = AffinityGroup.Organisation,
+    enrolmentCheckEnabled: Boolean = true,
+    enrolmentKey:          Option[String] = Some(EnrolmentKey)
+  ): Unit = {
+    val enrolments = enrolmentKey.fold(Json.arr()) { key =>
+      Json.arr(
+        Json.obj(
+          "key" -> key,
+          "identifiers" -> (if (key == EnrolmentKey)
+                              Json.arr(Json.obj("key" -> IdentifierKey, "value" -> zRef))
+                            else Json.arr()),
+          "state" -> TestConstants.activatedEnrolmentStatus
+        )
+      )
     }
+    val identity = Json.obj(
+      "authorisedEnrolments" -> enrolments,
+      "affinityGroup"        -> affinityGroup.toString
+    )
+
+    stubFor(
+      post("/auth/authorise")
+        .withRequestBody(equalToJson(if (enrolmentCheckEnabled) enrolmentVerificationAuthRequest else authenticatedAuthRequest))
+        .willReturn(aResponse.withStatus(OK).withBody(Json.stringify(identity)))
+    )
   }
 
   def stubAgentAuth(
