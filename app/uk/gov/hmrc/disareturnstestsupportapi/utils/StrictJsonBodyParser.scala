@@ -14,25 +14,23 @@
  * limitations under the License.
  */
 
-package uk.gov.hmrc.disareturnstestsupportapi.controllers.parsers
+package uk.gov.hmrc.disareturnstestsupportapi.utils
 
 import org.apache.pekko.stream.scaladsl.Sink
 import org.apache.pekko.util.ByteString
 import play.api.Logging
 import play.api.libs.json.{JsValue, Json}
 import play.api.libs.streams.Accumulator
+import play.api.mvc.BodyParser
 import play.api.mvc.Results.BadRequest
-import play.api.mvc._
 import uk.gov.hmrc.disareturnstestsupportapi.models.errors.{EmptyPayload, MalformedJsonFailureErr}
 
-import javax.inject.{Inject, Singleton}
 import scala.concurrent.ExecutionContext
 import scala.util.control.NonFatal
 
-@Singleton
-class StrictJsonBodyParser @Inject() ()(implicit ec: ExecutionContext) extends BodyParser[JsValue] with Logging {
+object StrictJsonBodyParser extends Logging {
 
-  override def apply(request: RequestHeader): Accumulator[ByteString, Either[Result, JsValue]] =
+  def apply()(implicit ec: ExecutionContext): BodyParser[JsValue] = BodyParser { _ =>
     Accumulator(Sink.fold[ByteString, ByteString](ByteString.empty)(_ ++ _)).map { bytes =>
       if (bytes.utf8String.trim.isEmpty)
         Left(BadRequest(Json.toJson(EmptyPayload())))
@@ -44,4 +42,5 @@ class StrictJsonBodyParser @Inject() ()(implicit ec: ExecutionContext) extends B
             Left(BadRequest(Json.toJson(MalformedJsonFailureErr())))
         }
     }
+  }
 }

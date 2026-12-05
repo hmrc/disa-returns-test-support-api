@@ -17,13 +17,16 @@
 package utils
 
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder
-import com.github.tomakehurst.wiremock.client.WireMock._
+import com.github.tomakehurst.wiremock.client.WireMock.*
 import play.api.http.Status
 import play.api.http.Status.OK
 import play.api.libs.json.Json
-import uk.gov.hmrc.disareturnstestsupportapi.config.Constants.{AgentEnrolmentKey, DelegatedAuthRule, EnrolmentKey, IdentifierKey}
+import uk.gov.hmrc.disareturnstestsupportapi.utils.Constants.*
 
 trait CommonStubs {
+
+  private val authorisePath = "/auth/authorise"
+  private val emptyJsonBody = "{}"
 
   private val enrolmentVerificationAuthRequest = s"""{
     "authorise":[{"$$or":[
@@ -67,7 +70,7 @@ trait CommonStubs {
       }"""
 
     stubFor {
-      post("/auth/authorise")
+      post(authorisePath)
         .withRequestBody(equalToJson(enrolmentVerificationAuthRequest))
         .willReturn {
           aResponse.withStatus(OK).withBody(validEnrolment)
@@ -83,36 +86,36 @@ trait CommonStubs {
     val agentDetails = """{"authorisedEnrolments": [], "affinityGroup": "Agent"}"""
 
     stubFor {
-      post("/auth/authorise")
+      post(authorisePath)
         .withRequestBody(equalToJson(if (enrolmentCheckEnabled) enrolmentVerificationAuthRequest else authenticatedAuthRequest))
         .willReturn(aResponse.withStatus(OK).withBody(agentDetails))
     }
 
     val delegatedEnrolmentResponse =
-      if (hasDelegatedEnrolment) aResponse.withStatus(OK).withBody("{}")
+      if (hasDelegatedEnrolment) aResponse.withStatus(OK).withBody(emptyJsonBody)
       else aResponse.withStatus(Status.UNAUTHORIZED).withHeader("WWW-Authenticate", "MDTP detail=\"InsufficientEnrolments\"")
 
     stubFor {
-      post("/auth/authorise")
+      post(authorisePath)
         .withRequestBody(equalToJson(agentDelegatedAuthRequest(zRef)))
         .willReturn(delegatedEnrolmentResponse)
     }
   }
 
   def verifyAgentDelegatedAuthRequested(times: Int, zRef: String = TestConstants.validZReference): Unit =
-    verify(times, postRequestedFor(urlEqualTo("/auth/authorise")).withRequestBody(equalToJson(agentDelegatedAuthRequest(zRef))))
+    verify(times, postRequestedFor(urlEqualTo(authorisePath)).withRequestBody(equalToJson(agentDelegatedAuthRequest(zRef))))
 
   def stubAuthFail(): Unit =
     stubFor {
-      post("/auth/authorise")
+      post(authorisePath)
         .willReturn {
           aResponse()
             .withStatus(Status.UNAUTHORIZED)
-            .withBody("{}")
+            .withBody(emptyJsonBody)
         }
     }
 
-  def stubGenerateReport(
+  def stubGenerateMonthlyReport(
     status:       ResponseDefinitionBuilder,
     zRef:         String,
     responseBody: Option[String] = None
@@ -129,13 +132,13 @@ trait CommonStubs {
     )
   }
 
-  def stubCallback(status: ResponseDefinitionBuilder, zRef: String): Unit =
+  def stubMonthlyCallback(status: ResponseDefinitionBuilder, zRef: String): Unit =
     stubFor(
       post(urlEqualTo(s"/callback/monthly/$zRef"))
         .willReturn(status)
     )
 
-  def stubReportingWindowOverride(status: ResponseDefinitionBuilder, zRef: String): Unit =
+  def stubMonthlyReportingWindowOverride(status: ResponseDefinitionBuilder, zRef: String): Unit =
     stubFor(
       put(urlEqualTo(s"/reporting-window-override/$zRef"))
         .willReturn(status)

@@ -16,27 +16,23 @@
 
 package connectors
 
-import com.typesafe.config.ConfigFactory
-import org.mockito.ArgumentMatchers._
-import org.mockito.Mockito._
-import play.api.http.Status.{BAD_GATEWAY, BAD_REQUEST, INTERNAL_SERVER_ERROR, NO_CONTENT, SERVICE_UNAVAILABLE}
-import uk.gov.hmrc.disareturnstestsupportapi.connectors.DisaReturnsCallbackConnector
-import uk.gov.hmrc.disareturnstestsupportapi.models.callback.CallbackResponse
-import uk.gov.hmrc.http.{HttpResponse, StringContextOps, UpstreamErrorResponse}
+import org.mockito.ArgumentMatchers.*
+import org.mockito.Mockito.*
+import play.api.http.Status.*
+import uk.gov.hmrc.disareturnstestsupportapi.connectors.DisaReturnsConnector
+import uk.gov.hmrc.disareturnstestsupportapi.models.callback.MonthlyReconciliationReportCallbackResponse
+import uk.gov.hmrc.http.*
 import utils.BaseUnitSpec
 import utils.TestConstants.validZReference
 
 import scala.concurrent.Future
 
-class DisaReturnsCallbackConnectorSpec extends BaseUnitSpec {
+class DisaReturnsConnectorSpec extends BaseUnitSpec {
 
   trait TestSetup {
     clearInvocations(mockRequestBuilder)
 
-    val retryConfig = ConfigFactory.parseString(
-      "http-verbs.retries.intervals = [1 millisecond, 1 millisecond, 1 millisecond]"
-    )
-    val connector = new DisaReturnsCallbackConnector(mockAppConfig, mockHttpClient, retryConfig, system)
+    val connector = new DisaReturnsConnector(mockAppConfig, mockHttpClient)
 
     val zref    = validZReference
     val testUrl = "http://localhost:1200"
@@ -46,26 +42,26 @@ class DisaReturnsCallbackConnectorSpec extends BaseUnitSpec {
 
   }
 
-  "CallbackConnector.sendMonthlyCallback" should {
+  "DisaReturnsConnector.sendMonthlyReconciliationReportCallback" should {
 
     s"return Success when the response status is $NO_CONTENT" in new TestSetup {
       val httpResponse: HttpResponse = HttpResponse(NO_CONTENT, "")
       when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any()))
         .thenReturn(Future.successful(Right(httpResponse)))
 
-      val result: CallbackResponse = connector.callback(zref).futureValue
-      result shouldBe CallbackResponse.Success
+      val result: MonthlyReconciliationReportCallbackResponse = connector.sendMonthlyReconciliationReportCallback(zref).futureValue
+      result shouldBe MonthlyReconciliationReportCallbackResponse.Success
       verify(mockRequestBuilder, never()).withBody(any())(any(), any(), any())
     }
 
     Seq(INTERNAL_SERVER_ERROR, BAD_GATEWAY, SERVICE_UNAVAILABLE).foreach { status =>
-      s"retry three times and return Failure when the response status is $status" in new TestSetup {
+      s"return Failure after one request when the response status is $status" in new TestSetup {
         val error = UpstreamErrorResponse("downstream unavailable", status)
         when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any()))
           .thenReturn(Future.successful(Left(error)))
 
-        connector.callback(zref).futureValue shouldBe CallbackResponse.Failure
-        verify(mockRequestBuilder, times(4)).execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any())
+        connector.sendMonthlyReconciliationReportCallback(zref).futureValue shouldBe MonthlyReconciliationReportCallbackResponse.Failure
+        verify(mockRequestBuilder, times(1)).execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any())
       }
     }
 
@@ -74,22 +70,17 @@ class DisaReturnsCallbackConnectorSpec extends BaseUnitSpec {
       when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any()))
         .thenReturn(Future.successful(Left(error)))
 
-      connector.callback(zref).futureValue shouldBe CallbackResponse.Failure
+      connector.sendMonthlyReconciliationReportCallback(zref).futureValue shouldBe MonthlyReconciliationReportCallbackResponse.Failure
       verify(mockRequestBuilder, times(1)).execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any())
     }
 
-    "return Failure when the call throws an exception" in new TestSetup {
+    "propagate an unexpected exception after one request" in new TestSetup {
+      val error = new RuntimeException("Timeout")
       when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any()))
-        .thenReturn(Future.failed(new RuntimeException("Timeout")))
+        .thenReturn(Future.failed(error))
 
-      val result: CallbackResponse = connector
-        .callback(zref)
-        .recover { case _ =>
-          CallbackResponse.Failure
-        }
-        .futureValue
-
-      result shouldBe CallbackResponse.Failure
+      connector.sendMonthlyReconciliationReportCallback(zref).failed.futureValue shouldBe error
+      verify(mockRequestBuilder, times(1)).execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any())
     }
   }
 }

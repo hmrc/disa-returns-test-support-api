@@ -18,11 +18,11 @@ package uk.gov.hmrc.disareturnstestsupportapi.connectors
 
 import uk.gov.hmrc.http.HttpReads.Implicits.*
 import uk.gov.hmrc.http.client.RequestBuilder
-import uk.gov.hmrc.http.{HttpResponse, Retries, UpstreamErrorResponse}
+import uk.gov.hmrc.http.{HttpResponse, UpstreamErrorResponse}
 
 import scala.concurrent.{ExecutionContext, Future}
 
-trait BaseConnector extends Retries {
+trait BaseConnector {
 
   extension (requestBuilder: RequestBuilder)
     protected def executeOrFail(implicit ec: ExecutionContext): Future[HttpResponse] =
@@ -30,8 +30,4 @@ trait BaseConnector extends Retries {
         case Left(error)     => Future.failed(error)
         case Right(response) => Future.successful(response)
       }
-
-  protected def retryCondition: PartialFunction[Exception, Boolean] = { case UpstreamErrorResponse.Upstream5xxResponse(_) =>
-    true
-  }
 }
