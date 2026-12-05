@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package controllers.parsers
+package utils
 
 import org.apache.pekko.util.ByteString
 import play.api.http.HeaderNames.CONTENT_TYPE
@@ -22,51 +22,48 @@ import play.api.http.MimeTypes.JSON
 import play.api.libs.json.Json
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
-import uk.gov.hmrc.disareturnstestsupportapi.controllers.parsers.StrictJsonBodyParser
 import uk.gov.hmrc.disareturnstestsupportapi.models.errors.{EmptyPayload, MalformedJsonFailureErr}
-import utils.BaseUnitSpec
+import uk.gov.hmrc.disareturnstestsupportapi.utils.StrictJsonBodyParser
 
 import scala.concurrent.Future
 
 class StrictJsonBodyParserSpec extends BaseUnitSpec {
 
-  private val parser = new StrictJsonBodyParser()
+  private val parser                    = StrictJsonBodyParser()
+  private val request                   = FakeRequest(POST, "/").withHeaders(CONTENT_TYPE -> JSON)
+  private val expectedLeftResultMessage = "Expected Left(Result)"
 
   "StrictJsonBodyParser" should {
 
     "return BadRequest with EmptyPayload when request body is empty" in {
-      val request = FakeRequest("POST", "/").withHeaders(CONTENT_TYPE -> JSON)
-      val result  = await(parser(request).run())
+      val result = await(parser(request).run())
 
       result.isLeft shouldBe true
-      val badRequestResult = result.swap.getOrElse(fail("Expected Left(Result)"))
+      val badRequestResult = result.swap.getOrElse(fail(expectedLeftResultMessage))
       status(Future.successful(badRequestResult))        shouldBe BAD_REQUEST
       contentAsJson(Future.successful(badRequestResult)) shouldBe Json.toJson(EmptyPayload())
     }
 
     "return BadRequest with EmptyPayload when request body is whitespace only" in {
-      val request = FakeRequest("POST", "/").withHeaders(CONTENT_TYPE -> JSON)
-      val result  = await(parser(request).run(ByteString("   \n\t  ")))
+      val result = await(parser(request).run(ByteString("   \n\t  ")))
 
       result.isLeft shouldBe true
-      val badRequestResult = result.swap.getOrElse(fail("Expected Left(Result)"))
+      val badRequestResult = result.swap.getOrElse(fail(expectedLeftResultMessage))
       status(Future.successful(badRequestResult))        shouldBe BAD_REQUEST
       contentAsJson(Future.successful(badRequestResult)) shouldBe Json.toJson(EmptyPayload())
     }
 
     "return BadRequest with MalformedJsonFailureErr when request body is malformed JSON" in {
-      val request = FakeRequest("POST", "/").withHeaders(CONTENT_TYPE -> JSON)
-      val result  = await(parser(request).run(ByteString("""{"oversubscribed": MALFORMED}""")))
+      val result = await(parser(request).run(ByteString("""{"oversubscribed": MALFORMED}""")))
 
       result.isLeft shouldBe true
-      val badRequestResult = result.swap.getOrElse(fail("Expected Left(Result)"))
+      val badRequestResult = result.swap.getOrElse(fail(expectedLeftResultMessage))
       status(Future.successful(badRequestResult))        shouldBe BAD_REQUEST
       contentAsJson(Future.successful(badRequestResult)) shouldBe Json.toJson(MalformedJsonFailureErr())
     }
 
     "parse valid JSON into JsValue" in {
-      val request = FakeRequest("POST", "/").withHeaders(CONTENT_TYPE -> JSON)
-      val result  = await(parser(request).run(ByteString("""{"oversubscribed": 1}""")))
+      val result = await(parser(request).run(ByteString("""{"oversubscribed": 1}""")))
 
       result match {
         case Right(js) => (js \ "oversubscribed").as[Int] shouldBe 1

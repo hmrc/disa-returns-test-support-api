@@ -16,25 +16,25 @@
 
 package models
 
-import play.api.libs.json._
-import uk.gov.hmrc.disareturnstestsupportapi.models.GenerateReportRequest
+import play.api.libs.json.Json
+import uk.gov.hmrc.disareturnstestsupportapi.models.GenerateMonthlyReportRequest
 import utils.BaseUnitSpec
 
-class GenerateReportRequestSpec extends BaseUnitSpec {
+class GenerateMonthlyReportRequestSpec extends BaseUnitSpec {
 
-  "GenerateReportRequest.totalRecords" should {
+  "GenerateMonthlyReportRequest.totalRecords" should {
     "return the correct total of all fields" in {
-      val request = GenerateReportRequest(oversubscribed = 10, traceAndMatch = 5, failedEligibility = 3)
+      val request = GenerateMonthlyReportRequest(oversubscribed = 10, traceAndMatch = 5, failedEligibility = 3)
       request.totalRecords shouldBe 18
     }
 
     "return zero when all fields are zero" in {
-      val request = GenerateReportRequest(0, 0, 0)
+      val request = GenerateMonthlyReportRequest(0, 0, 0)
       request.totalRecords shouldBe 0
     }
   }
 
-  "GenerateReportRequest JSON validation" should {
+  "GenerateMonthlyReportRequest JSON validation" should {
     "successfully parse valid JSON" in {
       val json = Json.parse("""
           |{
@@ -44,9 +44,9 @@ class GenerateReportRequestSpec extends BaseUnitSpec {
           |}
         """.stripMargin)
 
-      val result = json.validate[GenerateReportRequest]
+      val result = json.validate[GenerateMonthlyReportRequest]
       result.isSuccess shouldBe true
-      result.get       shouldBe GenerateReportRequest(2, 3, 4)
+      result.get       shouldBe GenerateMonthlyReportRequest(2, 3, 4)
     }
 
     "fail to parse JSON with negative values" in {
@@ -58,7 +58,7 @@ class GenerateReportRequestSpec extends BaseUnitSpec {
           |}
         """.stripMargin)
 
-      val result = json.validate[GenerateReportRequest]
+      val result = json.validate[GenerateMonthlyReportRequest]
       result.isError shouldBe true
     }
 
@@ -70,7 +70,7 @@ class GenerateReportRequestSpec extends BaseUnitSpec {
           |}
         """.stripMargin)
 
-      val result = json.validate[GenerateReportRequest]
+      val result = json.validate[GenerateMonthlyReportRequest]
       result.isError shouldBe true
     }
   }

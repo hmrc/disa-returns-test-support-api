@@ -26,7 +26,7 @@ class ModuleSpec extends BaseUnitSpec {
 
   "Module" should {
     "bind the enrolment verification auth action when enrolment verification is enabled" in {
-      app.injector.instanceOf[AuthAction] shouldBe a[EnrolmentVerificationAuthAction]
+      inject[AuthAction] shouldBe a[EnrolmentVerificationAuthAction]
     }
 
     "bind the authenticated auth action when enrolment verification is disabled" in {
@@ -39,7 +39,7 @@ class ModuleSpec extends BaseUnitSpec {
     }
 
     "bind the strict Z-reference validator by default" in {
-      app.injector.instanceOf[ZReferenceValidator] shouldBe a[StrictZReferenceValidator]
+      inject[ZReferenceValidator] shouldBe a[StrictZReferenceValidator]
     }
 
     "bind the loose Z-reference validator when strict validation is disabled" in {

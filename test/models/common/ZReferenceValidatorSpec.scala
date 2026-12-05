@@ -22,8 +22,10 @@ import utils.TestConstants.validZReference
 
 class ZReferenceValidatorSpec extends BaseUnitSpec {
 
-  private val strictValidator = new StrictZReferenceValidator
-  private val looseValidator  = new LooseZReferenceValidator
+  private val strictValidator      = new StrictZReferenceValidator
+  private val looseValidator       = new LooseZReferenceValidator
+  private val threeDigitZReference = "Z123"
+  private val fiveDigitZReference  = "Z12345"
 
   "ZReferenceValidator.isValid" should {
 
@@ -41,8 +43,8 @@ class ZReferenceValidatorSpec extends BaseUnitSpec {
     }
 
     "return false for incorrect length" in {
-      strictValidator.isValid("Z123")   shouldBe false
-      strictValidator.isValid("Z12345") shouldBe false
+      strictValidator.isValid(threeDigitZReference) shouldBe false
+      strictValidator.isValid(fiveDigitZReference)  shouldBe false
     }
 
     "return false for non-numeric suffix" in {
@@ -55,11 +57,11 @@ class ZReferenceValidatorSpec extends BaseUnitSpec {
     }
 
     "accept four to eight digits when strict validation is disabled" in {
-      looseValidator.isValid("Z1234")      shouldBe true
-      looseValidator.isValid("Z12345")     shouldBe true
-      looseValidator.isValid("Z12345678")  shouldBe true
-      looseValidator.isValid("Z123")       shouldBe false
-      looseValidator.isValid("Z123456789") shouldBe false
+      looseValidator.isValid(validZReference)      shouldBe true
+      looseValidator.isValid(fiveDigitZReference)  shouldBe true
+      looseValidator.isValid("Z12345678")          shouldBe true
+      looseValidator.isValid(threeDigitZReference) shouldBe false
+      looseValidator.isValid("Z123456789")         shouldBe false
     }
   }
 }

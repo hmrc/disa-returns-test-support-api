@@ -16,42 +16,40 @@
 
 package uk.gov.hmrc.disareturnstestsupportapi.connectors
 
-import com.typesafe.config.Config
-import org.apache.pekko.actor.ActorSystem
 import play.api.Logging
+import play.api.http.Status.NO_CONTENT
 import uk.gov.hmrc.disareturnstestsupportapi.config.AppConfig
-import uk.gov.hmrc.disareturnstestsupportapi.models.callback.CallbackResponse
+import uk.gov.hmrc.disareturnstestsupportapi.models.callback.MonthlyReconciliationReportCallbackResponse
 import uk.gov.hmrc.http.client.HttpClientV2
-import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse, StringContextOps, UpstreamErrorResponse}
+import uk.gov.hmrc.http.*
 
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
-class DisaReturnsCallbackConnector @Inject() (
-  config:                     AppConfig,
-  httpClient:                 HttpClientV2,
-  override val configuration: Config,
-  override val actorSystem:   ActorSystem
-)(implicit ec:                ExecutionContext)
+class DisaReturnsConnector @Inject() (
+  config:      AppConfig,
+  httpClient:  HttpClientV2
+)(implicit ec: ExecutionContext)
     extends BaseConnector
     with Logging {
 
-  def callback(zRef: String)(implicit hc: HeaderCarrier): Future[CallbackResponse] = {
+  def sendMonthlyReconciliationReportCallback(zRef: String)(implicit hc: HeaderCarrier): Future[MonthlyReconciliationReportCallbackResponse] = {
     val url = url"${config.disaReturnsBaseUrl}/callback/monthly/$zRef"
-    retryFor[HttpResponse]("send DISA returns callback")(retryCondition) {
-      httpClient
-        .post(url)
-        .executeOrFail
-    }
+    httpClient
+      .post(url)
+      .executeOrFail
       .map { response =>
         response.status match {
-          case 204 => CallbackResponse.Success
-          case _   => CallbackResponse.Failure
+          case NO_CONTENT => MonthlyReconciliationReportCallbackResponse.Success
+          case _          => MonthlyReconciliationReportCallbackResponse.Failure
         }
       }
       .recover { case error: UpstreamErrorResponse =>
-        logger.error(s"[DisaReturnsCallbackConnector][callback] Callback failed with unexpected exception: $error", error.getCause)
-        CallbackResponse.Failure
+        logger.error(
+          s"[DisaReturnsConnector][sendMonthlyReconciliationReportCallback] Callback failed with unexpected exception: $error",
+          error.getCause
+        )
+        MonthlyReconciliationReportCallbackResponse.Failure
       }
   }
 }

@@ -16,15 +16,12 @@
 
 package uk.gov.hmrc.disareturnstestsupportapi.utils
 
-import play.api.libs.json._
+import play.api.libs.json.*
+import play.api.mvc.Result
 import play.api.mvc.Results.BadRequest
-import play.api.mvc._
 import uk.gov.hmrc.disareturnstestsupportapi.models.validators.FailureResponseValidator
 
-import javax.inject.{Inject, Singleton}
-
-@Singleton
-class RequestParser @Inject() () {
+object RequestParser {
 
   def parseJson[T: Reads](json: JsValue): Either[Result, T] =
     json.validate[T].asEither.left.map { errors =>

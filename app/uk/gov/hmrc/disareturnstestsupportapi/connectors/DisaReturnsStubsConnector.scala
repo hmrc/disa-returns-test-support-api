@@ -16,8 +16,6 @@
 
 package uk.gov.hmrc.disareturnstestsupportapi.connectors
 
-import com.typesafe.config.Config
-import org.apache.pekko.actor.ActorSystem
 import play.api.Logging
 import play.api.http.Status.NO_CONTENT
 import play.api.libs.json.Json
@@ -25,31 +23,28 @@ import play.api.libs.ws.JsonBodyWritables.writeableOf_JsValue
 import uk.gov.hmrc.disareturnstestsupportapi.config.AppConfig
 import uk.gov.hmrc.disareturnstestsupportapi.models.ReportingWindowOverrideRequest
 import uk.gov.hmrc.http.client.HttpClientV2
-import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse, StringContextOps, UpstreamErrorResponse}
+import uk.gov.hmrc.http.*
 
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
-class ReportingWindowOverrideConnector @Inject() (
-  config:                     AppConfig,
-  httpClient:                 HttpClientV2,
-  override val configuration: Config,
-  override val actorSystem:   ActorSystem
-)(implicit ec:                ExecutionContext)
+class DisaReturnsStubsConnector @Inject() (
+  config:      AppConfig,
+  httpClient:  HttpClientV2
+)(implicit ec: ExecutionContext)
     extends BaseConnector
     with Logging {
 
-  def setOverride(body: ReportingWindowOverrideRequest, zRef: String)(implicit hc: HeaderCarrier): Future[Boolean] = {
+  def setReportingWindowOverride(body: ReportingWindowOverrideRequest, zRef: String)(implicit hc: HeaderCarrier): Future[Boolean] = {
     val url = url"${config.disaReturnsStubsBaseUrl}/reporting-window-override/$zRef"
 
-    retryFor[HttpResponse]("set reporting window override")(retryCondition) {
-      httpClient
-        .put(url)
-        .withBody(Json.toJson(body))
-        .executeOrFail
-    }.map(_.status == NO_CONTENT)
+    httpClient
+      .put(url)
+      .withBody(Json.toJson(body))
+      .executeOrFail
+      .map(_.status == NO_CONTENT)
       .recover { case error: UpstreamErrorResponse =>
-        logger.error(s"[ReportingWindowOverrideConnector][setOverride] Error setting reporting window override: ${error.message}")
+        logger.error(s"[DisaReturnsStubsConnector][setReportingWindowOverride] Error setting reporting window override: ${error.message}")
         false
       }
   }

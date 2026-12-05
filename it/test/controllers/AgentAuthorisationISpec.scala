@@ -18,26 +18,32 @@ package controllers
 
 import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, noContent}
 import play.api.http.HeaderNames.AUTHORIZATION
-import play.api.http.Status.{FORBIDDEN, NO_CONTENT, UNAUTHORIZED}
+import play.api.http.Status.*
 import play.api.libs.json.{JsValue, Json}
 import play.api.libs.ws.JsonBodyWritables.writeableOf_JsValue
 import play.api.libs.ws.WSResponse
 import play.api.test.Helpers.await
 import utils.BaseIntegrationSpec
-import utils.TestConstants.{bearerToken, reportingWindowEnd, reportingWindowStart, validZReference}
+import utils.TestConstants.*
+
+private val enrolmentVerificationSetting = "features.enrolment-verification-enabled"
+private val agentAuthenticationSetting   = "features.agent-authentication-enabled"
 
 trait AgentAuthorisationBehaviours { self: BaseIntegrationSpec =>
 
+  private val codeField    = "code"
+  private val messageField = "message"
+
   protected val agentClientRelationshipNotFound: JsValue = Json.obj(
-    "code"    -> "AGENT_CLIENT_RELATIONSHIP_NOT_FOUND",
-    "message" -> s"We are unable to authenticate your access to $validZReference"
+    codeField    -> "AGENT_CLIENT_RELATIONSHIP_NOT_FOUND",
+    messageField -> s"We are unable to authenticate your access to $validZReference"
   )
 
-  protected val unauthorised: JsValue = Json.obj("code" -> "UNAUTHORIZED", "message" -> "Unauthorized")
+  protected val unauthorised: JsValue = Json.obj(codeField -> "UNAUTHORIZED", messageField -> "Unauthorized")
 
-  protected def generateReportRequest(): WSResponse = {
-    stubGenerateReport(noContent, validZReference)
-    stubCallback(noContent, validZReference)
+  protected def generateMonthlyReportRequest(): WSResponse = {
+    stubGenerateMonthlyReport(noContent, validZReference)
+    stubMonthlyCallback(noContent, validZReference)
     await(
       ws.url(s"http://localhost:$port/monthly/$validZReference/reconciliation")
         .withHttpHeaders(AUTHORIZATION -> bearerToken)
@@ -45,8 +51,8 @@ trait AgentAuthorisationBehaviours { self: BaseIntegrationSpec =>
     )
   }
 
-  protected def reportingWindowOverrideRequest(): WSResponse = {
-    stubReportingWindowOverride(aResponse().withStatus(NO_CONTENT), validZReference)
+  protected def monthlyReportingWindowOverrideRequest(): WSResponse = {
+    stubMonthlyReportingWindowOverride(aResponse().withStatus(NO_CONTENT), validZReference)
     await(
       ws.url(s"http://localhost:$port/monthly/$validZReference/reporting-window-override")
         .withHttpHeaders(AUTHORIZATION -> bearerToken)
@@ -55,8 +61,8 @@ trait AgentAuthorisationBehaviours { self: BaseIntegrationSpec =>
   }
 
   protected val endpoints: Seq[(String, () => WSResponse)] = Seq(
-    ("generate test reconciliation report", () => generateReportRequest()),
-    ("reporting window override", () => reportingWindowOverrideRequest())
+    ("generate test reconciliation report", () => generateMonthlyReportRequest()),
+    ("reporting window override", () => monthlyReportingWindowOverrideRequest())
   )
 }
 
@@ -64,8 +70,8 @@ class AgentAuthorisationISpec extends BaseIntegrationSpec with AgentAuthorisatio
 
   override def config: Map[String, Any] =
     super.config ++ Map(
-      "features.enrolment-verification-enabled" -> true,
-      "features.agent-authentication-enabled"   -> true
+      enrolmentVerificationSetting -> true,
+      agentAuthenticationSetting   -> true
     )
 
   endpoints.foreach { case (name, request) =>
@@ -95,8 +101,8 @@ class AgentAuthorisationEnrolmentCheckDisabledISpec extends BaseIntegrationSpec 
 
   override def config: Map[String, Any] =
     super.config ++ Map(
-      "features.enrolment-verification-enabled" -> false,
-      "features.agent-authentication-enabled"   -> true
+      enrolmentVerificationSetting -> false,
+      agentAuthenticationSetting   -> true
     )
 
   endpoints.foreach { case (name, request) =>
@@ -116,8 +122,8 @@ class AgentAuthorisationDisabledISpec extends BaseIntegrationSpec with AgentAuth
 
   override def config: Map[String, Any] =
     super.config ++ Map(
-      "features.enrolment-verification-enabled" -> true,
-      "features.agent-authentication-enabled"   -> false
+      enrolmentVerificationSetting -> true,
+      agentAuthenticationSetting   -> false
     )
 
   endpoints.foreach { case (name, request) =>
@@ -140,8 +146,8 @@ class AgentAuthorisationDisabledWithEnrolmentCheckDisabledISpec extends BaseInte
 
   override def config: Map[String, Any] =
     super.config ++ Map(
-      "features.enrolment-verification-enabled" -> false,
-      "features.agent-authentication-enabled"   -> false
+      enrolmentVerificationSetting -> false,
+      agentAuthenticationSetting   -> false
     )
 
   endpoints.foreach { case (name, request) =>

@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
-package uk.gov.hmrc.disareturnstestsupportapi.config
+package utils
 
-object Constants {
-  val AgentEnrolmentKey = "HMRC-AS-AGENT"
-  val EnrolmentKey      = "HMRC-DISA-ORG"
-  val IdentifierKey     = "ZREF"
-  val DelegatedAuthRule = "disa-auth"
+import play.api.Application
+
+import scala.reflect.ClassTag
+
+trait InjectorSupport {
+  def app: Application
+
+  protected def inject[T: ClassTag]: T = app.injector.instanceOf[T]
 }

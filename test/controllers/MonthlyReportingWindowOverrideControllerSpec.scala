@@ -17,31 +17,35 @@
 package controllers
 
 import org.mockito.ArgumentMatchers.{any, eq as eqTo}
-import org.mockito.Mockito.{never, verify, when}
+import org.mockito.Mockito.*
 import play.api.http.HeaderNames.CONTENT_TYPE
 import play.api.http.MimeTypes.JSON
 import play.api.libs.json.Json
 import play.api.test.FakeRequest
-import play.api.test.Helpers.{BAD_REQUEST, INTERNAL_SERVER_ERROR, NO_CONTENT, PUT, status}
-import uk.gov.hmrc.disareturnstestsupportapi.controllers.ReportingWindowOverrideController
+import play.api.test.Helpers.*
+import uk.gov.hmrc.disareturnstestsupportapi.controllers.MonthlyReportingWindowOverrideController
 import uk.gov.hmrc.disareturnstestsupportapi.models.ReportingWindowOverrideRequest
 import utils.BaseUnitSpec
-import utils.TestConstants.{reportingWindowEnd, reportingWindowStart, validZReference}
+import utils.TestConstants.*
 
 import scala.concurrent.Future
 
-class ReportingWindowOverrideControllerSpec extends BaseUnitSpec {
+class MonthlyReportingWindowOverrideControllerSpec extends BaseUnitSpec {
 
-  private val controller = app.injector.instanceOf[ReportingWindowOverrideController]
+  private val controller     = inject[MonthlyReportingWindowOverrideController]
+  private val overridePath   = s"/monthly/$validZReference/reporting-window-override"
+  private val startDateField = "startDate"
+  private val endDateField   = "endDate"
+  private val invalidValue   = "invalid"
   private val requestBody = Json.obj(
-    "startDate" -> reportingWindowStart.toString,
-    "endDate"   -> reportingWindowEnd.toString
+    startDateField -> reportingWindowStart.toString,
+    endDateField   -> reportingWindowEnd.toString
   )
 
-  "ReportingWindowOverrideController.set" should {
+  "MonthlyReportingWindowOverrideController.set" should {
     "store the override using the validated uppercase Z-reference" in {
       authorizationForZRef()
-      when(mockReportingWindowOverrideConnector.setOverride(any(), eqTo(validZReference))(any()))
+      when(mockDisaReturnsStubsConnector.setReportingWindowOverride(any(), eqTo(validZReference))(any()))
         .thenReturn(Future.successful(true))
 
       val result = controller.set("z1234")(
@@ -51,7 +55,7 @@ class ReportingWindowOverrideControllerSpec extends BaseUnitSpec {
       )
 
       status(result) shouldBe NO_CONTENT
-      verify(mockReportingWindowOverrideConnector).setOverride(
+      verify(mockDisaReturnsStubsConnector).setReportingWindowOverride(
         eqTo(
           ReportingWindowOverrideRequest(
             reportingWindowStart,
@@ -64,46 +68,46 @@ class ReportingWindowOverrideControllerSpec extends BaseUnitSpec {
 
     "reject an invalid date without updating the override" in {
       val result = controller.set(validZReference)(
-        FakeRequest(PUT, s"/monthly/$validZReference/reporting-window-override")
-          .withJsonBody(requestBody ++ Json.obj("startDate" -> "invalid"))
+        FakeRequest(PUT, overridePath)
+          .withJsonBody(requestBody ++ Json.obj(startDateField -> invalidValue))
       )
 
       status(result) shouldBe BAD_REQUEST
-      verify(mockReportingWindowOverrideConnector, never()).setOverride(any(), any())(any())
+      verify(mockDisaReturnsStubsConnector, never()).setReportingWindowOverride(any(), any())(any())
     }
 
     "reject a start date after the end date without updating the override" in {
       val result = controller.set(validZReference)(
-        FakeRequest(PUT, s"/monthly/$validZReference/reporting-window-override").withJsonBody(
+        FakeRequest(PUT, overridePath).withJsonBody(
           Json.obj(
-            "startDate" -> "2026-09-01T00:00:00Z",
-            "endDate"   -> reportingWindowEnd.toString
+            startDateField -> "2026-09-01T00:00:00Z",
+            endDateField   -> reportingWindowEnd.toString
           )
         )
       )
 
       status(result) shouldBe BAD_REQUEST
-      verify(mockReportingWindowOverrideConnector, never()).setOverride(any(), any())(any())
+      verify(mockDisaReturnsStubsConnector, never()).setReportingWindowOverride(any(), any())(any())
     }
 
     "reject an invalid Z-reference without updating the override" in {
-      val result = controller.set("invalid")(
-        FakeRequest(PUT, "/monthly/invalid/reporting-window-override")
+      val result = controller.set(invalidValue)(
+        FakeRequest(PUT, s"/monthly/$invalidValue/reporting-window-override")
           .withBody(requestBody)
           .withHeaders(CONTENT_TYPE -> JSON)
       )
 
       status(result) shouldBe BAD_REQUEST
-      verify(mockReportingWindowOverrideConnector, never()).setOverride(any(), any())(any())
+      verify(mockDisaReturnsStubsConnector, never()).setReportingWindowOverride(any(), any())(any())
     }
 
     "return an internal server error when the stub rejects the update" in {
       authorizationForZRef()
-      when(mockReportingWindowOverrideConnector.setOverride(any(), any())(any()))
+      when(mockDisaReturnsStubsConnector.setReportingWindowOverride(any(), any())(any()))
         .thenReturn(Future.successful(false))
 
       val result = controller.set(validZReference)(
-        FakeRequest(PUT, s"/monthly/$validZReference/reporting-window-override")
+        FakeRequest(PUT, overridePath)
           .withBody(requestBody)
           .withHeaders(CONTENT_TYPE -> JSON)
       )
@@ -113,11 +117,11 @@ class ReportingWindowOverrideControllerSpec extends BaseUnitSpec {
 
     "return an internal server error when setting the override fails unexpectedly" in {
       authorizationForZRef()
-      when(mockReportingWindowOverrideConnector.setOverride(any(), any())(any()))
+      when(mockDisaReturnsStubsConnector.setReportingWindowOverride(any(), any())(any()))
         .thenReturn(Future.failed(new RuntimeException("unexpected failure")))
 
       val result = controller.set(validZReference)(
-        FakeRequest(PUT, s"/monthly/$validZReference/reporting-window-override")
+        FakeRequest(PUT, overridePath)
           .withBody(requestBody)
           .withHeaders(CONTENT_TYPE -> JSON)
       )
