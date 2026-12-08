@@ -19,14 +19,16 @@ package uk.gov.hmrc.disareturnstestsupportapi.config
 import com.google.inject.{AbstractModule, Provides}
 import com.typesafe.config.Config
 import uk.gov.hmrc.disareturnstestsupportapi.controllers.actions.{AuthAction, AuthenticatedAuthAction, EnrolmentVerificationAuthAction}
-import uk.gov.hmrc.disareturnstestsupportapi.models.validators.{LooseZReferenceValidator, StrictZReferenceValidator, ZReferenceValidator}
+import uk.gov.hmrc.disareturnstestsupportapi.models.validators.{RegexZReferenceValidator, ZReferenceValidator}
 
-import javax.inject.{Provider, Singleton}
+import javax.inject.Singleton
 
 class Module extends AbstractModule {
 
-  override def configure(): Unit =
+  override def configure(): Unit = {
     bind(classOf[AppConfig]).asEagerSingleton()
+    bind(classOf[ZReferenceValidator]).to(classOf[RegexZReferenceValidator])
+  }
 
   @Provides
   @Singleton
@@ -38,13 +40,4 @@ class Module extends AbstractModule {
     if (config.getBoolean("features.enrolment-verification-enabled")) enrolmentVerificationAuthAction
     else authenticatedAuthAction
 
-  @Provides
-  @Singleton
-  def provideZReferenceValidator(
-    config:          Config,
-    strictValidator: Provider[StrictZReferenceValidator],
-    looseValidator:  Provider[LooseZReferenceValidator]
-  ): ZReferenceValidator =
-    if (config.getBoolean("features.strict-z-reference-validation-enabled")) strictValidator.get()
-    else looseValidator.get()
 }

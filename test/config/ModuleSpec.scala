@@ -19,7 +19,7 @@ package config
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.test.Helpers.{await, defaultAwaitTimeout}
 import uk.gov.hmrc.disareturnstestsupportapi.controllers.actions.{AuthAction, AuthenticatedAuthAction, EnrolmentVerificationAuthAction}
-import uk.gov.hmrc.disareturnstestsupportapi.models.validators.{LooseZReferenceValidator, StrictZReferenceValidator, ZReferenceValidator}
+import uk.gov.hmrc.disareturnstestsupportapi.models.validators.{RegexZReferenceValidator, ZReferenceValidator}
 import utils.BaseUnitSpec
 
 class ModuleSpec extends BaseUnitSpec {
@@ -38,17 +38,8 @@ class ModuleSpec extends BaseUnitSpec {
       finally await(application.stop())
     }
 
-    "bind the strict Z-reference validator by default" in {
-      inject[ZReferenceValidator] shouldBe a[StrictZReferenceValidator]
-    }
-
-    "bind the loose Z-reference validator when strict validation is disabled" in {
-      val application = GuiceApplicationBuilder()
-        .configure("features.strict-z-reference-validation-enabled" -> false)
-        .build()
-
-      try application.injector.instanceOf[ZReferenceValidator] shouldBe a[LooseZReferenceValidator]
-      finally await(application.stop())
+    "bind the regex Z-reference validator" in {
+      inject[ZReferenceValidator] shouldBe a[RegexZReferenceValidator]
     }
   }
 }

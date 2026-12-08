@@ -16,22 +16,19 @@
 
 package uk.gov.hmrc.disareturnstestsupportapi.models.validators
 
-import scala.util.matching.Regex
+import java.util.Locale
 
 trait ZReferenceValidator {
-  def isValid(ref: String): Boolean
+  def isValid(zReference:   String): Boolean
+  def normalise(zReference: String): Option[String]
 }
 
-class StrictZReferenceValidator extends ZReferenceValidator {
-  private val zReferenceRegex: Regex = "^[zZ][0-9]{4}$".r
+final class RegexZReferenceValidator extends ZReferenceValidator {
+  private val pattern = "^Z([0-9]{4}|[0-9]{6})$".r
 
-  override def isValid(ref: String): Boolean =
-    Option(ref).exists(zReferenceRegex.pattern.matcher(_).matches())
-}
+  override def isValid(zReference: String): Boolean =
+    Option(zReference).exists(pattern.matches)
 
-class LooseZReferenceValidator extends ZReferenceValidator {
-  private val zReferenceRegex: Regex = "^[zZ][0-9]{4,8}$".r
-
-  override def isValid(ref: String): Boolean =
-    Option(ref).exists(zReferenceRegex.pattern.matcher(_).matches())
+  override def normalise(zReference: String): Option[String] =
+    Option(zReference).map(_.trim.toUpperCase(Locale.ROOT)).filter(isValid)
 }
