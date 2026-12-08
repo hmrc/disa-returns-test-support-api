@@ -36,14 +36,17 @@ trait MockAuthConnector extends TestData {
     identifierKey: Option[String] = Some(IdentifierKey),
     zRef:          String = validZRef,
     state:         String = "Activated",
-    affinityGroup: Option[AffinityGroup] = Some(AffinityGroup.Organisation)
+    affinityGroup: Option[AffinityGroup] = Some(AffinityGroup.Organisation),
+    enrolments:    Option[Enrolments] = None
   ): Unit = {
-    val enrolment = Enrolments(
-      Set(
-        Enrolment(
-          key = enrolmentKey,
-          identifiers = identifierKey.fold(Seq.empty[EnrolmentIdentifier])(key => Seq(EnrolmentIdentifier(key, zRef))),
-          state = state
+    val enrolment = enrolments.getOrElse(
+      Enrolments(
+        Set(
+          Enrolment(
+            key = enrolmentKey,
+            identifiers = identifierKey.fold(Seq.empty[EnrolmentIdentifier])(key => Seq(EnrolmentIdentifier(key, zRef))),
+            state = state
+          )
         )
       )
     )

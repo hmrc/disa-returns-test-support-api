@@ -27,10 +27,10 @@ import play.api.test.Helpers._
 import uk.gov.hmrc.auth.core.authorise.Predicate
 import uk.gov.hmrc.auth.core.retrieve.Retrieval
 import uk.gov.hmrc.auth.core.retrieve.v2.Retrievals.{affinityGroup, authorisedEnrolments}
-import uk.gov.hmrc.auth.core.{AffinityGroup, BearerTokenExpired, Enrolment, UnsupportedAuthProvider}
+import uk.gov.hmrc.auth.core.{AffinityGroup, BearerTokenExpired, Enrolment, Enrolments, UnsupportedAuthProvider}
 import uk.gov.hmrc.disareturnstestsupportapi.controllers.actions.{AuthenticatedAuthAction, EnrolmentVerificationAuthAction}
 import uk.gov.hmrc.disareturnstestsupportapi.models.errors._
-import uk.gov.hmrc.disareturnstestsupportapi.utils.Constants.{AgentEnrolmentKey, EnrolmentKey}
+import uk.gov.hmrc.disareturnstestsupportapi.utils.Constants.{AgentEnrolmentKey, EnrolmentKey, IdentifierKey}
 import utils.BaseUnitSpec
 
 import scala.concurrent.Future
@@ -163,15 +163,27 @@ class AuthActionSpec extends BaseUnitSpec {
       contentAsJson(result) shouldBe Json.toJson(InternalServerErr())
     }
 
-    Seq(Some(AffinityGroup.Individual), None).foreach { maybeAffinityGroup =>
-      s"return UNAUTHORISED when auth returns an affinity group of $maybeAffinityGroup" in {
-        stubEnrolments(affinityGroup = maybeAffinityGroup)
-
-        val result = enrolmentAuthAction(validZRef).invokeBlock(FakeRequest(), testBlock)
+    Seq(
+      "no enrolment"    -> Enrolments(Set.empty),
+      "agent enrolment" -> Enrolments(Set(Enrolment(AgentEnrolmentKey))),
+      "DISA enrolment"  -> Enrolments(Set(Enrolment(EnrolmentKey).withIdentifier(IdentifierKey, validZRef)))
+    ).foreach { case (description, enrolments) =>
+      s"return UNAUTHORISED for an Individual with $description" in {
+        stubEnrolments(affinityGroup = Some(AffinityGroup.Individual), enrolments = Some(enrolments))
+        val result = enrolmentAuthAction(validZRef).invokeBlock(FakeRequest(), _ => fail("Protected block was invoked"))
 
         status(result)        shouldBe UNAUTHORIZED
         contentAsJson(result) shouldBe Json.toJson(UnauthorisedErr())
       }
+    }
+
+    "return UNAUTHORISED when auth returns no affinity group" in {
+      stubEnrolments(affinityGroup = None)
+
+      val result = enrolmentAuthAction(validZRef).invokeBlock(FakeRequest(), testBlock)
+
+      status(result)        shouldBe UNAUTHORIZED
+      contentAsJson(result) shouldBe Json.toJson(UnauthorisedErr())
     }
 
     "return UNAUTHORISED when zRef does not match that retrieved from enrolment" in {
