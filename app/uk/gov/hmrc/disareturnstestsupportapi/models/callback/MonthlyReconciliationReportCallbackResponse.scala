@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
-package uk.gov.hmrc.disareturnstestsupportapi.models.errors
+package uk.gov.hmrc.disareturnstestsupportapi.models.callback
 
-sealed trait GenerateReportResult
+sealed trait MonthlyReconciliationReportCallbackResponse
 
-object GenerateReportResult {
-  case object Success extends GenerateReportResult
-  case object Failure extends GenerateReportResult
-  case object IssueLimitExceeded extends GenerateReportResult
+object MonthlyReconciliationReportCallbackResponse {
+  case object Success extends MonthlyReconciliationReportCallbackResponse
+  case object Failure extends MonthlyReconciliationReportCallbackResponse
 }

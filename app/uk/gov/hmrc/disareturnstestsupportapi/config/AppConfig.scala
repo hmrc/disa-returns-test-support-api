@@ -23,9 +23,10 @@ import javax.inject.{Inject, Singleton}
 @Singleton
 class AppConfig @Inject() (config: ServicesConfig) {
 
-  lazy val disaReturnsBaseUrl:         String  = config.baseUrl("disa-returns")
-  lazy val disaReturnsStubsBaseUrl:    String  = config.baseUrl("disa-returns-stubs")
-  lazy val reportIssueLimit:           Int     = config.getInt("reportIssueLimit")
-  lazy val agentAuthenticationEnabled: Boolean = config.getBoolean("features.agent-authentication-enabled")
+  lazy val disaReturnsBaseUrl:                    String  = config.baseUrl("disa-returns")
+  lazy val disaReturnsStubsBaseUrl:               String  = config.baseUrl("disa-returns-stubs")
+  lazy val disaReportingStubsBaseUrl:             String  = config.baseUrl("disa-reporting-stubs")
+  lazy val monthlyReconciliationReportIssueLimit: Int     = config.getInt("reportIssueLimit")
+  lazy val agentAuthenticationEnabled:            Boolean = config.getBoolean("features.agent-authentication-enabled")
 
 }

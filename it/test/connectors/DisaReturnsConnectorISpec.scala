@@ -16,33 +16,33 @@
 
 package connectors
 
-import com.github.tomakehurst.wiremock.client.WireMock._
+import com.github.tomakehurst.wiremock.client.WireMock.*
 import play.api.http.Status.{BAD_REQUEST, SERVICE_UNAVAILABLE}
 import play.api.test.Helpers.await
-import uk.gov.hmrc.disareturnstestsupportapi.connectors.DisaReturnsCallbackConnector
-import uk.gov.hmrc.disareturnstestsupportapi.models.callback.CallbackResponse
+import uk.gov.hmrc.disareturnstestsupportapi.connectors.DisaReturnsConnector
+import uk.gov.hmrc.disareturnstestsupportapi.models.callback.MonthlyReconciliationReportCallbackResponse
 import utils.BaseIntegrationSpec
 import utils.TestConstants.validZReference
 
-class DisaReturnsCallbackConnectorISpec extends BaseIntegrationSpec {
+class DisaReturnsConnectorISpec extends BaseIntegrationSpec {
 
   private val zRef         = validZReference
   private val callbackPath = s"/callback/monthly/$zRef"
 
-  private lazy val connector = app.injector.instanceOf[DisaReturnsCallbackConnector]
+  private lazy val connector = inject[DisaReturnsConnector]
 
-  "DisaReturnsCallbackConnector" should {
-    "make four requests for persistent 5xx responses" in {
+  "DisaReturnsConnector" should {
+    "make one request for a 5xx response" in {
       stubFor(post(urlEqualTo(callbackPath)).willReturn(aResponse().withStatus(SERVICE_UNAVAILABLE)))
 
-      await(connector.callback(zRef)) shouldBe CallbackResponse.Failure
-      verify(4, postRequestedFor(urlEqualTo(callbackPath)).withRequestBody(absent()))
+      await(connector.sendMonthlyReconciliationReportCallback(zRef)) shouldBe MonthlyReconciliationReportCallbackResponse.Failure
+      verify(1, postRequestedFor(urlEqualTo(callbackPath)).withRequestBody(absent()))
     }
 
     "make one request for a 4xx response" in {
       stubFor(post(urlEqualTo(callbackPath)).willReturn(aResponse().withStatus(BAD_REQUEST)))
 
-      await(connector.callback(zRef)) shouldBe CallbackResponse.Failure
+      await(connector.sendMonthlyReconciliationReportCallback(zRef)) shouldBe MonthlyReconciliationReportCallbackResponse.Failure
       verify(1, postRequestedFor(urlEqualTo(callbackPath)).withRequestBody(absent()))
     }
   }

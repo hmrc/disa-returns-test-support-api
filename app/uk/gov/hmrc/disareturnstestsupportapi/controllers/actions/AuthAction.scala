@@ -25,8 +25,8 @@ import uk.gov.hmrc.auth.core.retrieve.v2.Retrievals.{affinityGroup, authorisedEn
 import uk.gov.hmrc.auth.core.retrieve.~
 import uk.gov.hmrc.auth.core._
 import uk.gov.hmrc.disareturnstestsupportapi.config.AppConfig
-import uk.gov.hmrc.disareturnstestsupportapi.config.Constants.{AgentEnrolmentKey, DelegatedAuthRule, EnrolmentKey, IdentifierKey}
 import uk.gov.hmrc.disareturnstestsupportapi.models.errors.{AgentClientRelationshipNotFound, InternalServerErr, UnauthorisedErr}
+import uk.gov.hmrc.disareturnstestsupportapi.utils.Constants.*
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.http.HeaderCarrierConverter
 

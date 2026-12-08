@@ -17,9 +17,10 @@ This endpoint enables simulation of the scenario where a user has successfully s
 
 Note that in the case there are no reconciliation issues, NPS will not generate a report or make any callback. This scenario is not currently supported and this endpoint will generate a report for all valid inputs.
 
-Once called, this procedure calls the `disa-returns` reconciliation report ready callback route and also calls `disa-returns-stub`, which holds the generated reconciliation report.
-
-The link provided in the callback notification can then be used to retrieve the report from the stub, as it would be from NPS.
+The API calls `POST /monthly/:zReference/reconciliation` on `disa-reporting-stubs` to generate and store the report,
+then sends `POST /callback/monthly/:zReference` to `disa-returns`. A successful request returns `204 No Content`.
+The report-ready notification links to `GET /monthly/:zReference/results` on `disa-returns`, which reads through
+`disa-reporting`.
 
 | Path | Method | Auth          | Purpose                                                               |
 |---|---|---------------|-----------------------------------------------------------------------|
@@ -35,30 +36,29 @@ The link provided in the callback notification can then be used to retrieve the 
 
 #### Request body
 
-The body should be a JSON representation of the following case class:
+All three counts are required non-negative integers:
 
-```scala
-case class GenerateReportRequest(
-  oversubscribed:    Int,
-  traceAndMatch:     Int,
-  failedEligibility: Int
-)
+```json
+{
+  "oversubscribed": 1,
+  "traceAndMatch": 2,
+  "failedEligibility": 3
+}
 ```
 
 #### Report issue limit
 
-A single report can contain at most 2000 issues in total across `oversubscribed`, `traceAndMatch` and
+A single report can contain at most 2000 issues by default, counted across `oversubscribed`, `traceAndMatch` and
 `failedEligibility`. If the total is over the limit, the endpoint returns `400 Bad Request` with the error code
 `ISSUE_LIMIT_EXCEEDED`.
 
-`disa-returns-stubs` enforces the limit using its own `reportIssueLimit` setting. This service's `reportIssueLimit`
+`disa-reporting-stubs` enforces the limit using its `monthly.report-issue-limit` setting. This service's `reportIssueLimit`
 setting (default `2000`) is only used to build the error message.
 
 ### Override the reporting window
 
-This endpoint enables an ISA manager for a Z-reference to test the monthly returns journey outside a live reporting period.
-
-The override is associated with a Z-reference. It replaces any override previously configured for that Z-reference.
+This endpoint overrides the simulated reporting window for a Z-reference in `disa-returns-stubs`. Each successful
+request replaces the previous override for that reference.
 
 ```http
 PUT /monthly/Z1234/reporting-window-override
@@ -74,9 +74,11 @@ Accept: application/vnd.hmrc.1.0+json
 }
 ```
 
-Both fields are required RFC3339 date-time values with a timezone. `startDate` must be before or equal to `endDate`, and both boundaries are inclusive.
+Both fields are required RFC3339 date-time values with a timezone. `startDate` must be before or equal to `endDate`,
+and both boundaries are inclusive. To simulate an open window, use dates that contain the current instant.
 
-A successful request returns `204 No Content`. The override lasts for one hour from the most recent successful request. The system clock is not changed or mocked. When the override expires, normal reporting-period validation resumes automatically.
+A successful request returns `204 No Content`. By default, the override lasts for one hour from the most recent
+successful request. The system clock is unchanged. When the override expires, the stub uses its default reporting window.
 
 ## Running the app
 
@@ -85,12 +87,14 @@ A successful request returns `204 No Content`. The override lasts for one hour f
 sm2 --start DISA_RETURNS_ALL
 ```
 
+Use builds that include the reconciliation routes in `disa-reporting-stubs` and the Test Support API changes that
+call them. For unpublished changes, run the affected checkouts with `sbt run`.
+
 ### Enrolment verification
 
-The `features.enrolment-verification-enabled` flag controls whether authenticated API requests must have an active
-`HMRC-DISA-ORG` enrolment whose `ZREF` identifier matches the Z-reference in the request path. It defaults to `true`.
-When disabled, requests must still be authenticated, but the DISA enrolment and Z-reference match are not checked. The
-deployment configuration disables enrolment verification in External Test and Staging.
+When `features.enrolment-verification-enabled` is on, organisation requests need an active `HMRC-DISA-ORG` enrolment
+whose `ZREF` matches the Z-reference in the request path. Agents follow the checks below. The flag defaults to `true`.
+External Test and Staging disable it, so those environments require authentication without a matching DISA enrolment.
 
 ### Agent authentication
 
@@ -107,7 +111,8 @@ How agent requests are handled depends on both flags:
 | `true` | `false` | The request returns `401 Unauthorized`. |
 | `false` | `true` or `false` | The request is allowed without checking the agent-client relationship. |
 
-When enrolment verification is disabled, the agent authentication flag has no effect and a agent will be granted access with no delegated enrolment.
+When enrolment verification is disabled, the agent authentication flag has no effect. Agents still need an active
+`HMRC-AS-AGENT` enrolment.
 
 ### Z-reference validation
 
@@ -117,11 +122,13 @@ between four and eight digits. Validation is case-insensitive and valid referenc
 
 ### Performance tests
 
-Run with enrolment matching and strict Z-reference validation disabled:
+For Gatling performance tests, disable enrolment verification and strict Z-reference validation:
 
 ```bash
 sbt -Dfeatures.enrolment-verification-enabled=false -Dfeatures.strict-z-reference-validation-enabled=false run
 ```
+
+Leave enrolment verification enabled for the functional `disa-returns-api-tests` suite.
 
 ## Running the test suite
 
@@ -139,16 +146,13 @@ sbt it/test
 
 ## Before you commit
 
-This service leverages scalaFmt to ensure that the code is formatted correctly.
+Run `sbt precommit` to format Scala and sbt files, run the unit and integration tests, and generate a coverage report.
 
-Before you commit, please run the following commands to check that the code is formatted correctly:
+For formatting only:
 
 ```bash
-# checks all source files are correctly formatted
-sbt scalafmtCheckAll
-
-# checks all sbt files are correctly formatted
-sbt scalafmtSbtCheck
+# checks all source and sbt files are correctly formatted
+sbt prePrChecks
 
 # if checks fail, you can format with the following commands
 
@@ -166,15 +170,15 @@ sbt scalafmt
 
 *For internal HMRC developers.*
 
-This repository contains API definitions for the DSA Returns API, deployed to the API platform.
+This repository contains the OpenAPI definition for the ISA Returns Test Support API.
 
 To view and test this documentation locally, follow the instructions below.
 
 ```zsh
 # Run the API platform devhub preview locally with service manager
-sm2 -start DEVHUB_PREVIEW_OPENAPI
+sm2 --start DEVHUB_PREVIEW_OPENAPI
 
-# Run disa returns locally
+# Run disa-returns-test-support-api locally
 sbt run
 
 # Open the API platform devhub preview in your browser

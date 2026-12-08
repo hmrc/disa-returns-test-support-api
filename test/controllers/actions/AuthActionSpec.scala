@@ -28,14 +28,21 @@ import uk.gov.hmrc.auth.core.authorise.Predicate
 import uk.gov.hmrc.auth.core.retrieve.Retrieval
 import uk.gov.hmrc.auth.core.retrieve.v2.Retrievals.{affinityGroup, authorisedEnrolments}
 import uk.gov.hmrc.auth.core.{AffinityGroup, BearerTokenExpired, Enrolment, UnsupportedAuthProvider}
-import uk.gov.hmrc.disareturnstestsupportapi.config.Constants.{AgentEnrolmentKey, EnrolmentKey}
 import uk.gov.hmrc.disareturnstestsupportapi.controllers.actions.{AuthenticatedAuthAction, EnrolmentVerificationAuthAction}
 import uk.gov.hmrc.disareturnstestsupportapi.models.errors._
+import uk.gov.hmrc.disareturnstestsupportapi.utils.Constants.{AgentEnrolmentKey, EnrolmentKey}
 import utils.BaseUnitSpec
 
 import scala.concurrent.Future
 
 class AuthActionSpec extends BaseUnitSpec {
+
+  private val bearerToken                = "Bearer abc123"
+  private val successBody                = "Success"
+  private val expiredTokenMessage        = "expired"
+  private val unexpectedErrorMessage     = "Unexpected error"
+  private val enrolmentMismatchMessage   = "Z-Ref does not match enrolment."
+  private val unsupportedProviderMessage = "fubar"
 
   private def enrolmentAuthAction(zRef: String, agentAuthenticationEnabled: Boolean = true) = {
     when(mockAppConfig.agentAuthenticationEnabled).thenReturn(agentAuthenticationEnabled)
@@ -47,7 +54,7 @@ class AuthActionSpec extends BaseUnitSpec {
 
   import play.api.mvc.Results._
   def testBlock: Request[AnyContent] => Future[Result] =
-    _ => Future.successful(Ok("Success"))
+    _ => Future.successful(Ok(successBody))
 
   private val agentClientRelationshipNotFound = Json.obj(
     "code"    -> "AGENT_CLIENT_RELATIONSHIP_NOT_FOUND",
@@ -59,12 +66,12 @@ class AuthActionSpec extends BaseUnitSpec {
     "allow the request when user is authorised" in {
       authorizationForZRef()
 
-      val request = FakeRequest().withHeaders(AUTHORIZATION -> "Bearer abc123")
+      val request = FakeRequest().withHeaders(AUTHORIZATION -> bearerToken)
 
       val result = enrolmentAuthAction(validZRef).invokeBlock(request, testBlock)
 
       status(result)          shouldBe OK
-      contentAsString(result) shouldBe "Success"
+      contentAsString(result) shouldBe successBody
 
       val predicateCaptor: ArgumentCaptor[Predicate] =
         ArgumentCaptor.forClass(classOf[Predicate])
@@ -112,7 +119,7 @@ class AuthActionSpec extends BaseUnitSpec {
       val result = enrolmentAuthAction(validZRef).invokeBlock(FakeRequest(), testBlock)
 
       status(result)          shouldBe OK
-      contentAsString(result) shouldBe "Success"
+      contentAsString(result) shouldBe successBody
       verify(mockAuthConnector).authorise(eqTo(agentDelegatedEnrolmentPredicate()), any())(any(), any())
     }
 
@@ -138,17 +145,17 @@ class AuthActionSpec extends BaseUnitSpec {
 
     "return UNAUTHORISED when the agent delegated enrolment check fails with another AuthorisationException" in {
       stubEnrolments(affinityGroup = Some(AffinityGroup.Agent))
-      stubAgentDelegatedEnrolmentFailure(BearerTokenExpired("expired"))
+      stubAgentDelegatedEnrolmentFailure(BearerTokenExpired(expiredTokenMessage))
 
       val result = enrolmentAuthAction(validZRef).invokeBlock(FakeRequest(), testBlock)
 
       status(result)        shouldBe UNAUTHORIZED
-      contentAsJson(result) shouldBe Json.toJson(UnauthorisedErr(message = "expired"))
+      contentAsJson(result) shouldBe Json.toJson(UnauthorisedErr(message = expiredTokenMessage))
     }
 
     "return InternalServerError when the agent delegated enrolment check fails unexpectedly" in {
       stubEnrolments(affinityGroup = Some(AffinityGroup.Agent))
-      stubAgentDelegatedEnrolmentFailure(new RuntimeException("Unexpected error"))
+      stubAgentDelegatedEnrolmentFailure(new RuntimeException(unexpectedErrorMessage))
 
       val result = enrolmentAuthAction(validZRef).invokeBlock(FakeRequest(), testBlock)
 
@@ -170,51 +177,51 @@ class AuthActionSpec extends BaseUnitSpec {
     "return UNAUTHORISED when zRef does not match that retrieved from enrolment" in {
       authorizationForZRef("Z1235")
 
-      val request = FakeRequest().withHeaders(AUTHORIZATION -> "Bearer abc123")
+      val request = FakeRequest().withHeaders(AUTHORIZATION -> bearerToken)
 
       val result = enrolmentAuthAction(validZRef).invokeBlock(request, testBlock)
 
       status(result)                            shouldBe UNAUTHORIZED
-      contentAsJson(result).as[UnauthorisedErr] shouldBe UnauthorisedErr(message = "Z-Ref does not match enrolment.")
+      contentAsJson(result).as[UnauthorisedErr] shouldBe UnauthorisedErr(message = enrolmentMismatchMessage)
     }
 
     "return UNAUTHORISED when enrolment key does not match" in {
       stubEnrolments(enrolmentKey = "HMRC-HELLO")
 
-      val request = FakeRequest().withHeaders(AUTHORIZATION -> "Bearer abc123")
+      val request = FakeRequest().withHeaders(AUTHORIZATION -> bearerToken)
 
       val result = enrolmentAuthAction(validZRef).invokeBlock(request, testBlock)
 
       status(result)                            shouldBe UNAUTHORIZED
-      contentAsJson(result).as[UnauthorisedErr] shouldBe UnauthorisedErr(message = "Z-Ref does not match enrolment.")
+      contentAsJson(result).as[UnauthorisedErr] shouldBe UnauthorisedErr(message = enrolmentMismatchMessage)
     }
 
     "return UNAUTHORISED when identifier is missing" in {
       stubEnrolments(identifierKey = None)
 
-      val request = FakeRequest().withHeaders(AUTHORIZATION -> "Bearer abc123")
+      val request = FakeRequest().withHeaders(AUTHORIZATION -> bearerToken)
 
       val result = enrolmentAuthAction(validZRef).invokeBlock(request, testBlock)
 
       status(result)                            shouldBe UNAUTHORIZED
-      contentAsJson(result).as[UnauthorisedErr] shouldBe UnauthorisedErr(message = "Z-Ref does not match enrolment.")
+      contentAsJson(result).as[UnauthorisedErr] shouldBe UnauthorisedErr(message = enrolmentMismatchMessage)
     }
 
     "return UNAUTHORISED when AuthorisationException is thrown by auth connector" in {
-      unauthorized(UnsupportedAuthProvider("fubar"))
+      unauthorized(UnsupportedAuthProvider(unsupportedProviderMessage))
 
-      val request = FakeRequest().withHeaders(AUTHORIZATION -> "Bearer abc123")
+      val request = FakeRequest().withHeaders(AUTHORIZATION -> bearerToken)
 
       val result = enrolmentAuthAction(validZRef).invokeBlock(request, testBlock)
 
       status(result)                            shouldBe UNAUTHORIZED
-      contentAsJson(result).as[UnauthorisedErr] shouldBe UnauthorisedErr(message = "fubar")
+      contentAsJson(result).as[UnauthorisedErr] shouldBe UnauthorisedErr(message = unsupportedProviderMessage)
     }
 
     "return InternalServerError for unexpected exceptions thrown by auth connector" in {
-      unauthorized(new RuntimeException("Unexpected error"))
+      unauthorized(new RuntimeException(unexpectedErrorMessage))
 
-      val request = FakeRequest().withHeaders(AUTHORIZATION -> "Bearer abc123")
+      val request = FakeRequest().withHeaders(AUTHORIZATION -> bearerToken)
 
       val result = enrolmentAuthAction(validZRef).invokeBlock(request, testBlock)
 
@@ -228,12 +235,12 @@ class AuthActionSpec extends BaseUnitSpec {
     "allow an organisation user without checking enrolments" in {
       stubAffinityGroup(Some(AffinityGroup.Organisation))
 
-      val request = FakeRequest().withHeaders(AUTHORIZATION -> "Bearer abc123")
+      val request = FakeRequest().withHeaders(AUTHORIZATION -> bearerToken)
 
       val result = authenticatedAuthAction(validZRef).invokeBlock(request, testBlock)
 
       status(result)          shouldBe OK
-      contentAsString(result) shouldBe "Success"
+      contentAsString(result) shouldBe successBody
 
       val predicateCaptor: ArgumentCaptor[Predicate] =
         ArgumentCaptor.forClass(classOf[Predicate])
@@ -252,7 +259,7 @@ class AuthActionSpec extends BaseUnitSpec {
       val result = authenticatedAuthAction(validZRef).invokeBlock(FakeRequest(), testBlock)
 
       status(result)          shouldBe OK
-      contentAsString(result) shouldBe "Success"
+      contentAsString(result) shouldBe successBody
       verify(mockAuthConnector, times(1)).authorise(any(), any())(any(), any())
       verify(mockAuthConnector, never()).authorise(eqTo(agentDelegatedEnrolmentPredicate()), any())(any(), any())
     }
@@ -269,14 +276,14 @@ class AuthActionSpec extends BaseUnitSpec {
     }
 
     "return UNAUTHORISED for an unauthenticated request" in {
-      unauthorized(UnsupportedAuthProvider("fubar"))
+      unauthorized(UnsupportedAuthProvider(unsupportedProviderMessage))
 
-      val request = FakeRequest().withHeaders(AUTHORIZATION -> "Bearer abc123")
+      val request = FakeRequest().withHeaders(AUTHORIZATION -> bearerToken)
 
       val result = authenticatedAuthAction(validZRef).invokeBlock(request, testBlock)
 
       status(result)                            shouldBe UNAUTHORIZED
-      contentAsJson(result).as[UnauthorisedErr] shouldBe UnauthorisedErr(message = "fubar")
+      contentAsJson(result).as[UnauthorisedErr] shouldBe UnauthorisedErr(message = unsupportedProviderMessage)
     }
   }
 }
