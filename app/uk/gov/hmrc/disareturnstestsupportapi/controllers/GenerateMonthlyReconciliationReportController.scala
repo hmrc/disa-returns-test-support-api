@@ -18,38 +18,35 @@ package uk.gov.hmrc.disareturnstestsupportapi.controllers
 
 import play.api.Logging
 import play.api.libs.json.{JsValue, Json}
-import play.api.mvc._
+import play.api.mvc.*
 import uk.gov.hmrc.disareturnstestsupportapi.config.AppConfig
 import uk.gov.hmrc.disareturnstestsupportapi.controllers.actions.AuthAction
-import uk.gov.hmrc.disareturnstestsupportapi.controllers.parsers.StrictJsonBodyParser
-import uk.gov.hmrc.disareturnstestsupportapi.models.GenerateReportRequest
-import uk.gov.hmrc.disareturnstestsupportapi.models.validators._
-import uk.gov.hmrc.disareturnstestsupportapi.models.errors._
-import uk.gov.hmrc.disareturnstestsupportapi.service.GenerateReportService
-import uk.gov.hmrc.disareturnstestsupportapi.utils.RequestParser
+import uk.gov.hmrc.disareturnstestsupportapi.models.GenerateMonthlyReportRequest
+import uk.gov.hmrc.disareturnstestsupportapi.models.errors.*
+import uk.gov.hmrc.disareturnstestsupportapi.models.validators.ZReferenceValidator
+import uk.gov.hmrc.disareturnstestsupportapi.service.GenerateMonthlyReportService
+import uk.gov.hmrc.disareturnstestsupportapi.utils.{RequestParser, StrictJsonBodyParser}
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.http.HeaderCarrierConverter
 
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
-class GenerateReportController @Inject() (
-  cc:                    ControllerComponents,
-  authAction:            AuthAction,
-  strictJsonBodyParser:  StrictJsonBodyParser,
-  requestParser:         RequestParser,
-  generateReportService: GenerateReportService,
-  appConfig:             AppConfig,
-  zReferenceValidator:   ZReferenceValidator
-)(implicit ec:           ExecutionContext)
+class GenerateMonthlyReconciliationReportController @Inject() (
+  cc:                           ControllerComponents,
+  authAction:                   AuthAction,
+  generateMonthlyReportService: GenerateMonthlyReportService,
+  appConfig:                    AppConfig,
+  zReferenceValidator:          ZReferenceValidator
+)(implicit ec:                  ExecutionContext)
     extends AbstractController(cc)
     with Logging {
 
-  def generateReport(zRef: String): Action[JsValue] =
-    Action.async(strictJsonBodyParser) { implicit request =>
+  def generateMonthlyReport(zRef: String): Action[JsValue] =
+    Action.async(StrictJsonBodyParser()) { implicit request =>
       implicit val hc: HeaderCarrier =
         HeaderCarrierConverter.fromRequest(request)
-      requestParser.parseJson[GenerateReportRequest](request.body) match {
+      RequestParser.parseJson[GenerateMonthlyReportRequest](request.body) match {
         case Left(errorResult) =>
           Future.successful(errorResult)
 
@@ -63,20 +60,20 @@ class GenerateReportController @Inject() (
                 .invokeBlock(
                   request,
                   (_: Request[JsValue]) =>
-                    generateReportService
-                      .generateReport(req, validZRef)
+                    generateMonthlyReportService
+                      .generateMonthlyReport(req, validZRef)
                       .map {
-                        case GenerateReportResult.Success =>
+                        case GenerateMonthlyReconciliationReportResult.Success =>
                           NoContent
-                        case GenerateReportResult.IssueLimitExceeded =>
-                          BadRequest(Json.toJson(IssueLimitExceeded(appConfig.reportIssueLimit)))
-                        case GenerateReportResult.Failure =>
+                        case GenerateMonthlyReconciliationReportResult.IssueLimitExceeded =>
+                          BadRequest(Json.toJson(IssueLimitExceeded(appConfig.monthlyReconciliationReportIssueLimit)))
+                        case GenerateMonthlyReconciliationReportResult.Failure =>
                           InternalServerError(Json.toJson(InternalServerErr()))
                       }
                 )
                 .recover { case e =>
                   logger.error(
-                    s"[GenerateReportController][generateReport] Unexpected error zRef=$zRef",
+                    s"[GenerateMonthlyReconciliationReportController][generateMonthlyReport] Unexpected error zRef=$zRef",
                     e
                   )
                   InternalServerError(Json.toJson(InternalServerErr()))

@@ -17,9 +17,9 @@
 package uk.gov.hmrc.disareturnstestsupportapi.models
 
 import play.api.libs.functional.syntax.toFunctionalBuilderOps
-import play.api.libs.json._
+import play.api.libs.json.*
 
-case class GenerateReportRequest(
+case class GenerateMonthlyReportRequest(
   oversubscribed:    Int,
   traceAndMatch:     Int,
   failedEligibility: Int
@@ -27,13 +27,13 @@ case class GenerateReportRequest(
   def totalRecords: Int = oversubscribed + traceAndMatch + failedEligibility
 }
 
-object GenerateReportRequest {
+object GenerateMonthlyReportRequest {
 
-  implicit val validatingReads: Reads[GenerateReportRequest] = (
+  implicit val validatingReads: Reads[GenerateMonthlyReportRequest] = (
     (__ \ "oversubscribed").read[Int](Reads.min(0)) and
       (__ \ "traceAndMatch").read[Int](Reads.min(0)) and
       (__ \ "failedEligibility").read[Int](Reads.min(0))
-  )(GenerateReportRequest.apply _)
+  )(GenerateMonthlyReportRequest.apply _)
 
-  implicit val format: OFormat[GenerateReportRequest] = OFormat(validatingReads, Json.writes[GenerateReportRequest])
+  implicit val format: OFormat[GenerateMonthlyReportRequest] = OFormat(validatingReads, Json.writes[GenerateMonthlyReportRequest])
 }

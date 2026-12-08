@@ -23,12 +23,15 @@ import utils.TestConstants.{reportingWindowEnd, reportingWindowStart}
 
 class ReportingWindowOverrideRequestSpec extends BaseUnitSpec {
 
+  private val startDateField = "startDate"
+  private val endDateField   = "endDate"
+
   "ReportingWindowOverrideRequest" should {
     "read RFC3339 timestamps with offsets" in {
       val result = Json
         .obj(
-          "startDate" -> "2026-08-13T01:00:00+01:00",
-          "endDate"   -> reportingWindowEnd.toString
+          startDateField -> "2026-08-13T01:00:00+01:00",
+          endDateField   -> reportingWindowEnd.toString
         )
         .validate[ReportingWindowOverrideRequest]
 
@@ -40,14 +43,14 @@ class ReportingWindowOverrideRequestSpec extends BaseUnitSpec {
 
     "reject an invalid timestamp" in {
       Json
-        .obj("startDate" -> "invalid", "endDate" -> reportingWindowEnd.toString)
+        .obj(startDateField -> "invalid", endDateField -> reportingWindowEnd.toString)
         .validate[ReportingWindowOverrideRequest]
         .isError shouldBe true
     }
 
     "reject a start date after the end date" in {
       Json
-        .obj("startDate" -> reportingWindowEnd.plusSeconds(1).toString, "endDate" -> reportingWindowEnd.toString)
+        .obj(startDateField -> reportingWindowEnd.plusSeconds(1).toString, endDateField -> reportingWindowEnd.toString)
         .validate[ReportingWindowOverrideRequest]
         .isError shouldBe true
     }

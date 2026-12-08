@@ -35,6 +35,7 @@ trait BaseIntegrationSpec
     extends AnyWordSpec
     with Matchers
     with GuiceOneServerPerSuite
+    with InjectorSupport
     with BeforeAndAfterEach
     with BeforeAndAfterAll
     with DefaultAwaitTimeout
@@ -49,14 +50,15 @@ trait BaseIntegrationSpec
 
   def config: Map[String, Any] =
     Map(
-      "auditing.enabled"                              -> "false",
-      "microservice.services.auth.host"               -> wiremockHost,
-      "microservice.services.auth.port"               -> wiremockPort.toString,
-      "microservice.services.disa-returns-stubs.host" -> wiremockHost,
-      "microservice.services.disa-returns-stubs.port" -> wiremockPort.toString,
-      "microservice.services.disa-returns.host"       -> wiremockHost,
-      "microservice.services.disa-returns.port"       -> wiremockPort.toString,
-      "http-verbs.retries.intervals"                  -> Seq("1ms", "1ms", "1ms")
+      "auditing.enabled"                                -> "false",
+      "microservice.services.auth.host"                 -> wiremockHost,
+      "microservice.services.auth.port"                 -> wiremockPort.toString,
+      "microservice.services.disa-returns-stubs.host"   -> wiremockHost,
+      "microservice.services.disa-returns-stubs.port"   -> wiremockPort.toString,
+      "microservice.services.disa-reporting-stubs.host" -> wiremockHost,
+      "microservice.services.disa-reporting-stubs.port" -> wiremockPort.toString,
+      "microservice.services.disa-returns.host"         -> wiremockHost,
+      "microservice.services.disa-returns.port"         -> wiremockPort.toString
     )
 
   override def beforeAll(): Unit = {
@@ -74,8 +76,8 @@ trait BaseIntegrationSpec
     super.beforeEach()
   }
 
-  implicit val mat:              Materializer     = app.injector.instanceOf[Materializer]
-  implicit val ws:               WSClient         = app.injector.instanceOf[WSClient]
-  implicit val executionContext: ExecutionContext = app.injector.instanceOf[ExecutionContext]
-  implicit val appConfig:        AppConfig        = app.injector.instanceOf[AppConfig]
+  implicit val mat:              Materializer     = inject[Materializer]
+  implicit val ws:               WSClient         = inject[WSClient]
+  implicit val executionContext: ExecutionContext = inject[ExecutionContext]
+  implicit val appConfig:        AppConfig        = inject[AppConfig]
 }

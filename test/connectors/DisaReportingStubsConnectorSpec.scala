@@ -16,34 +16,30 @@
 
 package connectors
 
-import com.typesafe.config.ConfigFactory
 import org.mockito.ArgumentMatchers.*
 import org.mockito.Mockito.*
-import play.api.http.Status.INTERNAL_SERVER_ERROR
-import uk.gov.hmrc.disareturnstestsupportapi.connectors.GenerateReportConnector
-import uk.gov.hmrc.disareturnstestsupportapi.models.GenerateReportRequest
-import uk.gov.hmrc.disareturnstestsupportapi.models.errors.GenerateReportResult
-import uk.gov.hmrc.http.{HttpResponse, StringContextOps, UpstreamErrorResponse}
+import play.api.http.Status.*
+import uk.gov.hmrc.disareturnstestsupportapi.connectors.DisaReportingStubsConnector
+import uk.gov.hmrc.disareturnstestsupportapi.models.GenerateMonthlyReportRequest
+import uk.gov.hmrc.disareturnstestsupportapi.models.errors.GenerateMonthlyReconciliationReportResult
+import uk.gov.hmrc.http.*
 import utils.BaseUnitSpec
 import utils.TestConstants.validZReference
 
 import scala.concurrent.Future
 
-class GenerateReportConnectorSpec extends BaseUnitSpec {
+class DisaReportingStubsConnectorSpec extends BaseUnitSpec {
 
   trait TestSetup {
     clearInvocations(mockRequestBuilder)
 
-    val retryConfig = ConfigFactory.parseString(
-      "http-verbs.retries.intervals = [1 millisecond, 1 millisecond, 1 millisecond]"
-    )
-    val connector = new GenerateReportConnector(mockAppConfig, mockHttpClient, retryConfig, system)
+    val connector = new DisaReportingStubsConnector(mockAppConfig, mockHttpClient)
 
     val zref = validZReference
-    val body: GenerateReportRequest = GenerateReportRequest(oversubscribed = 10, traceAndMatch = 20, failedEligibility = 12)
-    val testUrl = "http://localhost:1204"
+    val body: GenerateMonthlyReportRequest = GenerateMonthlyReportRequest(oversubscribed = 10, traceAndMatch = 20, failedEligibility = 12)
+    val testUrl = "http://localhost:12109"
 
-    when(mockAppConfig.disaReturnsStubsBaseUrl).thenReturn(testUrl)
+    when(mockAppConfig.disaReportingStubsBaseUrl).thenReturn(testUrl)
     when(mockHttpClient.post(url"$testUrl/monthly/$zref/reconciliation"))
       .thenReturn(mockRequestBuilder)
 
@@ -54,39 +50,35 @@ class GenerateReportConnectorSpec extends BaseUnitSpec {
       .thenReturn(mockRequestBuilder)
   }
 
-  "GenerateReportConnector.generateReport" should {
+  "DisaReportingStubsConnector.generateMonthlyReport" should {
 
     "return Success when the response status is 204" in new TestSetup {
-      val httpResponse: HttpResponse = HttpResponse(204, "")
+      val httpResponse: HttpResponse = HttpResponse(NO_CONTENT, "")
       when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any()))
         .thenReturn(Future.successful(Right(httpResponse)))
 
-      val result: GenerateReportResult = connector.generateReport(body, zref).futureValue
-      result shouldBe GenerateReportResult.Success
+      val result: GenerateMonthlyReconciliationReportResult = connector.generateMonthlyReport(body, zref).futureValue
+      result shouldBe GenerateMonthlyReconciliationReportResult.Success
     }
 
-    Seq(INTERNAL_SERVER_ERROR, 502, 503).foreach { status =>
-      s"retry three times and return Failure when the response status is $status" in new TestSetup {
+    Seq(INTERNAL_SERVER_ERROR, BAD_GATEWAY, SERVICE_UNAVAILABLE).foreach { status =>
+      s"return Failure after one request when the response status is $status" in new TestSetup {
         val error = UpstreamErrorResponse("downstream unavailable", status)
         when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any()))
           .thenReturn(Future.successful(Left(error)))
 
-        connector.generateReport(body, zref).futureValue shouldBe GenerateReportResult.Failure
-        verify(mockRequestBuilder, times(4)).execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any())
+        connector.generateMonthlyReport(body, zref).futureValue shouldBe GenerateMonthlyReconciliationReportResult.Failure
+        verify(mockRequestBuilder, times(1)).execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any())
       }
     }
 
-    "return Failure when the call throws an exception" in new TestSetup {
+    "propagate an unexpected exception after one request" in new TestSetup {
+      val error = new RuntimeException("Timeout")
       when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any()))
-        .thenReturn(Future.failed(new RuntimeException("Timeout")))
-      val result: GenerateReportResult = connector
-        .generateReport(body, zref)
-        .recover { case _ =>
-          GenerateReportResult.Failure
-        }
-        .futureValue
+        .thenReturn(Future.failed(error))
 
-      result shouldBe GenerateReportResult.Failure
+      connector.generateMonthlyReport(body, zref).failed.futureValue shouldBe error
+      verify(mockRequestBuilder, times(1)).execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any())
     }
 
     "return IssueLimitExceeded when the response status is 400 with code ISSUE_LIMIT_EXCEEDED" in new TestSetup {
@@ -94,16 +86,16 @@ class GenerateReportConnectorSpec extends BaseUnitSpec {
         s"""
           |{
           |  "code": "ISSUE_LIMIT_EXCEEDED",
-          |  "message": "Maximum of ${mockAppConfig.reportIssueLimit} issues allowed per report"
+           |  "message": "Maximum of ${mockAppConfig.monthlyReconciliationReportIssueLimit} issues allowed per report"
           |}
           |""".stripMargin
 
-      val error = UpstreamErrorResponse(s"POST returned 400. Response body: '$responseBody'", 400)
+      val error = UpstreamErrorResponse(s"POST returned $BAD_REQUEST. Response body: '$responseBody'", BAD_REQUEST)
       when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any()))
         .thenReturn(Future.successful(Left(error)))
 
-      val result: GenerateReportResult = connector.generateReport(body, zref).futureValue
-      result shouldBe GenerateReportResult.IssueLimitExceeded
+      val result: GenerateMonthlyReconciliationReportResult = connector.generateMonthlyReport(body, zref).futureValue
+      result shouldBe GenerateMonthlyReconciliationReportResult.IssueLimitExceeded
       verify(mockRequestBuilder, times(1)).execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any())
     }
   }

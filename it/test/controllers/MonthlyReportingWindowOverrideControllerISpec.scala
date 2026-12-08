@@ -18,46 +18,52 @@ package controllers
 
 import com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import play.api.http.HeaderNames.AUTHORIZATION
+import play.api.http.Status.{BAD_REQUEST, NO_CONTENT}
 import play.api.libs.json.Json
 import play.api.libs.ws.JsonBodyWritables.writeableOf_JsValue
 import play.api.test.Helpers.await
 import utils.BaseIntegrationSpec
-import utils.TestConstants.{bearerToken, reportingWindowEnd, reportingWindowStart, validZReference}
+import utils.TestConstants.*
 
-class ReportingWindowOverrideControllerISpec extends BaseIntegrationSpec {
+class MonthlyReportingWindowOverrideControllerISpec extends BaseIntegrationSpec {
+
+  private val startDateField = "startDate"
+  private val endDateField   = "endDate"
+
+  private def overrideUrl(zReference: String): String = s"http://localhost:$port/monthly/$zReference/reporting-window-override"
 
   "PUT /monthly/:zRef/reporting-window-override" should {
     "forward a valid override using the uppercase Z-reference" in {
       stubAuth()
-      stubReportingWindowOverride(aResponse().withStatus(204), validZReference)
+      stubMonthlyReportingWindowOverride(aResponse().withStatus(NO_CONTENT), validZReference)
 
       val response = await(
-        ws.url(s"http://localhost:$port/monthly/${validZReference.toLowerCase}/reporting-window-override")
+        ws.url(overrideUrl(validZReference.toLowerCase))
           .withHttpHeaders(AUTHORIZATION -> bearerToken)
           .put(
             Json.obj(
-              "startDate" -> reportingWindowStart.toString,
-              "endDate"   -> reportingWindowEnd.toString
+              startDateField -> reportingWindowStart.toString,
+              endDateField   -> reportingWindowEnd.toString
             )
           )
       )
 
-      response.status shouldBe 204
+      response.status shouldBe NO_CONTENT
     }
 
     "reject an invalid interval without calling the stub" in {
       val response = await(
-        ws.url(s"http://localhost:$port/monthly/$validZReference/reporting-window-override")
+        ws.url(overrideUrl(validZReference))
           .withHttpHeaders(AUTHORIZATION -> bearerToken)
           .put(
             Json.obj(
-              "startDate" -> reportingWindowEnd.plusSeconds(1).toString,
-              "endDate"   -> reportingWindowEnd.toString
+              startDateField -> reportingWindowEnd.plusSeconds(1).toString,
+              endDateField   -> reportingWindowEnd.toString
             )
           )
       )
 
-      response.status shouldBe 400
+      response.status shouldBe BAD_REQUEST
     }
   }
 }

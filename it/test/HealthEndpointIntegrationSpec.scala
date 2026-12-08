@@ -19,12 +19,20 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.Application
+import play.api.http.Status.OK
 import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.ws.WSClient
+import utils.InjectorSupport
 
-class HealthEndpointIntegrationSpec extends AnyWordSpec with Matchers with ScalaFutures with IntegrationPatience with GuiceOneServerPerSuite {
+class HealthEndpointIntegrationSpec
+    extends AnyWordSpec
+    with Matchers
+    with ScalaFutures
+    with IntegrationPatience
+    with GuiceOneServerPerSuite
+    with InjectorSupport {
 
-  private val wsClient = app.injector.instanceOf[WSClient]
+  private val wsClient = inject[WSClient]
   private val baseUrl  = s"http://localhost:$port"
 
   override def fakeApplication(): Application =
@@ -39,7 +47,7 @@ class HealthEndpointIntegrationSpec extends AnyWordSpec with Matchers with Scala
           .get()
           .futureValue
 
-      response.status shouldBe 200
+      response.status shouldBe OK
     }
   }
 }

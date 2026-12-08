@@ -19,7 +19,7 @@ package utils
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.{Materializer, SystemMaterializer}
 import org.mockito.Mockito
-import org.scalatest._
+import org.scalatest.*
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -31,7 +31,7 @@ import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.test.DefaultAwaitTimeout
 import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.disareturnstestsupportapi.config.AppConfig
-import uk.gov.hmrc.disareturnstestsupportapi.connectors.{DisaReturnsCallbackConnector, GenerateReportConnector, ReportingWindowOverrideConnector}
+import uk.gov.hmrc.disareturnstestsupportapi.connectors.*
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.http.client.{HttpClientV2, RequestBuilder}
 
@@ -47,6 +47,7 @@ abstract class BaseUnitSpec
     with MockitoSugar
     with DefaultAwaitTimeout
     with GuiceOneAppPerSuite
+    with InjectorSupport
     with MockAuthConnector {
 
   implicit val ec:     ExecutionContext = scala.concurrent.ExecutionContext.Implicits.global
@@ -60,25 +61,25 @@ abstract class BaseUnitSpec
       mockHttpClient,
       mockAppConfig,
       mockRequestBuilder,
-      mockGenerateReportConnector,
-      mockDisaReturnsCallbackConnector,
-      mockReportingWindowOverrideConnector
+      mockDisaReportingStubsConnector,
+      mockDisaReturnsConnector,
+      mockDisaReturnsStubsConnector
     )
 
-  val mockHttpClient:                       HttpClientV2                     = mock[HttpClientV2]
-  val mockAppConfig:                        AppConfig                        = mock[AppConfig]
-  val mockRequestBuilder:                   RequestBuilder                   = mock[RequestBuilder]
-  val mockGenerateReportConnector:          GenerateReportConnector          = mock[GenerateReportConnector]
-  val mockDisaReturnsCallbackConnector:     DisaReturnsCallbackConnector     = mock[DisaReturnsCallbackConnector]
-  val mockReportingWindowOverrideConnector: ReportingWindowOverrideConnector = mock[ReportingWindowOverrideConnector]
+  val mockHttpClient:                  HttpClientV2                = mock[HttpClientV2]
+  val mockAppConfig:                   AppConfig                   = mock[AppConfig]
+  val mockRequestBuilder:              RequestBuilder              = mock[RequestBuilder]
+  val mockDisaReportingStubsConnector: DisaReportingStubsConnector = mock[DisaReportingStubsConnector]
+  val mockDisaReturnsConnector:        DisaReturnsConnector        = mock[DisaReturnsConnector]
+  val mockDisaReturnsStubsConnector:   DisaReturnsStubsConnector   = mock[DisaReturnsStubsConnector]
 
   override def fakeApplication(): Application = GuiceApplicationBuilder()
     .overrides(
       bind[AuthConnector].toInstance(mockAuthConnector),
       bind[AppConfig].toInstance(mockAppConfig),
-      bind[DisaReturnsCallbackConnector].toInstance(mockDisaReturnsCallbackConnector),
-      bind[GenerateReportConnector].toInstance(mockGenerateReportConnector),
-      bind[ReportingWindowOverrideConnector].toInstance(mockReportingWindowOverrideConnector)
+      bind[DisaReturnsConnector].toInstance(mockDisaReturnsConnector),
+      bind[DisaReportingStubsConnector].toInstance(mockDisaReportingStubsConnector),
+      bind[DisaReturnsStubsConnector].toInstance(mockDisaReturnsStubsConnector)
     )
     .build()
 }

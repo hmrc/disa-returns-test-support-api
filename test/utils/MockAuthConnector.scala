@@ -21,7 +21,7 @@ import org.mockito.Mockito.when
 import org.scalatestplus.mockito.MockitoSugar.mock
 import uk.gov.hmrc.auth.core._
 import uk.gov.hmrc.auth.core.retrieve.~
-import uk.gov.hmrc.disareturnstestsupportapi.config.Constants.{DelegatedAuthRule, EnrolmentKey, IdentifierKey}
+import uk.gov.hmrc.disareturnstestsupportapi.utils.Constants.*
 
 import scala.concurrent.Future
 

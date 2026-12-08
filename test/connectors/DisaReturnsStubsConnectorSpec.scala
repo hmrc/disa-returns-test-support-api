@@ -16,27 +16,25 @@
 
 package connectors
 
-import com.typesafe.config.ConfigFactory
 import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.{times, verify, when}
-import play.api.http.Status.{INTERNAL_SERVER_ERROR, NO_CONTENT, OK}
-import uk.gov.hmrc.disareturnstestsupportapi.connectors.ReportingWindowOverrideConnector
+import org.mockito.Mockito.*
+import play.api.http.Status.*
+import uk.gov.hmrc.disareturnstestsupportapi.connectors.DisaReturnsStubsConnector
 import uk.gov.hmrc.disareturnstestsupportapi.models.ReportingWindowOverrideRequest
-import uk.gov.hmrc.http.{HttpResponse, StringContextOps, UpstreamErrorResponse}
+import uk.gov.hmrc.http.*
 import utils.BaseUnitSpec
-import utils.TestConstants.{reportingWindowEnd, reportingWindowStart, validZReference}
+import utils.TestConstants.*
 
 import scala.concurrent.Future
 
-class ReportingWindowOverrideConnectorSpec extends BaseUnitSpec {
+class DisaReturnsStubsConnectorSpec extends BaseUnitSpec {
+
+  private val emptyResponseBody = ""
 
   trait TestSetup {
-    private val retryConfig = ConfigFactory.parseString(
-      "http-verbs.retries.intervals = [1 millisecond, 1 millisecond, 1 millisecond]"
-    )
     private val baseUrl = "http://localhost:1204"
 
-    val connector = new ReportingWindowOverrideConnector(mockAppConfig, mockHttpClient, retryConfig, system)
+    val connector = new DisaReturnsStubsConnector(mockAppConfig, mockHttpClient)
     val request   = ReportingWindowOverrideRequest(reportingWindowStart, reportingWindowEnd)
 
     when(mockAppConfig.disaReturnsStubsBaseUrl).thenReturn(baseUrl)
@@ -44,28 +42,28 @@ class ReportingWindowOverrideConnectorSpec extends BaseUnitSpec {
     when(mockRequestBuilder.withBody(any())(any(), any(), any())).thenReturn(mockRequestBuilder)
   }
 
-  "ReportingWindowOverrideConnector.setOverride" should {
+  "DisaReturnsStubsConnector.setReportingWindowOverride" should {
     "return true when the stub accepts the override" in new TestSetup {
       when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any()))
-        .thenReturn(Future.successful(Right(HttpResponse(NO_CONTENT, ""))))
+        .thenReturn(Future.successful(Right(HttpResponse(NO_CONTENT, emptyResponseBody))))
 
-      connector.setOverride(request, validZReference).futureValue shouldBe true
+      connector.setReportingWindowOverride(request, validZReference).futureValue shouldBe true
     }
 
     "return false when the stub returns another successful status" in new TestSetup {
       when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any()))
-        .thenReturn(Future.successful(Right(HttpResponse(OK, ""))))
+        .thenReturn(Future.successful(Right(HttpResponse(OK, emptyResponseBody))))
 
-      connector.setOverride(request, validZReference).futureValue shouldBe false
+      connector.setReportingWindowOverride(request, validZReference).futureValue shouldBe false
     }
 
-    "retry server errors and return false" in new TestSetup {
+    "return false after one request on a server error" in new TestSetup {
       val error = UpstreamErrorResponse("downstream unavailable", INTERNAL_SERVER_ERROR)
       when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any()))
         .thenReturn(Future.successful(Left(error)))
 
-      connector.setOverride(request, validZReference).futureValue shouldBe false
-      verify(mockRequestBuilder, times(4)).execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any())
+      connector.setReportingWindowOverride(request, validZReference).futureValue shouldBe false
+      verify(mockRequestBuilder, times(1)).execute[Either[UpstreamErrorResponse, HttpResponse]](any(), any())
     }
   }
 }

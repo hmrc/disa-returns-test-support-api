@@ -17,32 +17,29 @@
 package uk.gov.hmrc.disareturnstestsupportapi.controllers
 
 import play.api.libs.json.{JsValue, Json}
-import play.api.mvc._
-import uk.gov.hmrc.disareturnstestsupportapi.connectors.ReportingWindowOverrideConnector
+import play.api.mvc.*
+import uk.gov.hmrc.disareturnstestsupportapi.connectors.DisaReturnsStubsConnector
 import uk.gov.hmrc.disareturnstestsupportapi.controllers.actions.AuthAction
-import uk.gov.hmrc.disareturnstestsupportapi.controllers.parsers.StrictJsonBodyParser
 import uk.gov.hmrc.disareturnstestsupportapi.models.ReportingWindowOverrideRequest
-import uk.gov.hmrc.disareturnstestsupportapi.models.errors.{ErrorResponse, InternalServerErr, InvalidZref}
+import uk.gov.hmrc.disareturnstestsupportapi.models.errors.*
 import uk.gov.hmrc.disareturnstestsupportapi.models.validators.ZReferenceValidator
-import uk.gov.hmrc.disareturnstestsupportapi.utils.RequestParser
+import uk.gov.hmrc.disareturnstestsupportapi.utils.{RequestParser, StrictJsonBodyParser}
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.http.HeaderCarrierConverter
 
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
-class ReportingWindowOverrideController @Inject() (
-  cc:                               ControllerComponents,
-  authAction:                       AuthAction,
-  strictJsonBodyParser:             StrictJsonBodyParser,
-  requestParser:                    RequestParser,
-  reportingWindowOverrideConnector: ReportingWindowOverrideConnector,
-  zReferenceValidator:              ZReferenceValidator
-)(implicit ec:                      ExecutionContext)
+class MonthlyReportingWindowOverrideController @Inject() (
+  cc:                        ControllerComponents,
+  authAction:                AuthAction,
+  disaReturnsStubsConnector: DisaReturnsStubsConnector,
+  zReferenceValidator:       ZReferenceValidator
+)(implicit ec:               ExecutionContext)
     extends AbstractController(cc) {
 
-  def set(zRef: String): Action[JsValue] = Action.async(strictJsonBodyParser) { implicit request =>
-    requestParser.parseJson[ReportingWindowOverrideRequest](request.body) match {
+  def set(zRef: String): Action[JsValue] = Action.async(StrictJsonBodyParser()) { implicit request =>
+    RequestParser.parseJson[ReportingWindowOverrideRequest](request.body) match {
       case Left(errorResult) => Future.successful(errorResult)
       case Right(overrideRequest) if !zReferenceValidator.isValid(zRef) =>
         Future.successful(BadRequest(Json.toJson[ErrorResponse](InvalidZref)))
@@ -53,8 +50,8 @@ class ReportingWindowOverrideController @Inject() (
             request,
             (authenticatedRequest: Request[JsValue]) => {
               implicit val hc: HeaderCarrier = HeaderCarrierConverter.fromRequest(authenticatedRequest)
-              reportingWindowOverrideConnector
-                .setOverride(overrideRequest, validZRef)
+              disaReturnsStubsConnector
+                .setReportingWindowOverride(overrideRequest, validZRef)
                 .map {
                   case true  => NoContent
                   case false => InternalServerError(Json.toJson(InternalServerErr()))
