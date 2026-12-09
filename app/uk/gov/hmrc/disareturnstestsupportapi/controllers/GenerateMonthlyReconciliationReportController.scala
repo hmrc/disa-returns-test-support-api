@@ -83,9 +83,8 @@ class GenerateMonthlyReconciliationReportController @Inject() (
     }
 
   private def validateZRef(zRef: String): Either[Result, String] =
-    Either.cond(
-      zReferenceValidator.isValid(zRef),
-      zRef.toUpperCase,
-      BadRequest(Json.toJson[ErrorResponse](InvalidZref))
-    )
+    Option(zRef)
+      .filter(ref => ref == ref.trim)
+      .flatMap(zReferenceValidator.normalise)
+      .toRight(BadRequest(Json.toJson[ErrorResponse](InvalidZref)))
 }

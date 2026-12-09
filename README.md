@@ -32,7 +32,7 @@ The report-ready notification links to `GET /monthly/:zReference/results` on `di
 
 | Name | Type |   Example | Description | Constraints        |
 |---|---|----------:|---|--------------------|
-| `zReference` | `string` |   `Z1234` | ISA Manager reference for the return. | `Z` followed by 4 digits, or 4 to 8 digits when loose validation is enabled. |
+| `zReference` | `string` |   `Z1234` | ISA Manager reference for the return. | `Z` followed by exactly four or six digits. |
 
 #### Request body
 
@@ -94,7 +94,7 @@ call them. For unpublished changes, run the affected checkouts with `sbt run`.
 
 When `features.enrolment-verification-enabled` is on, organisation requests need an active `HMRC-DISA-ORG` enrolment
 whose `ZREF` matches the Z-reference in the request path. Agents follow the checks below. The flag defaults to `true`.
-External Test and Staging disable it, so those environments require authentication without a matching DISA enrolment.
+External Test disables it, so that environment requires authentication without a matching DISA enrolment.
 
 ### Agent authentication
 
@@ -116,19 +116,13 @@ When enrolment verification is disabled, the agent authentication flag has no ef
 
 ### Z-reference validation
 
-The `features.strict-z-reference-validation-enabled` flag controls the accepted Z-reference length. It defaults to
-`true`, which accepts `Z` followed by exactly four digits. When disabled, loose validation accepts references containing
-between four and eight digits. Validation is case-insensitive and valid references are normalized to uppercase.
+A Z-reference is `Z` followed by exactly four or six digits. Validation is case-insensitive and valid references are
+normalised to uppercase.
 
 ### Performance tests
 
-For Gatling performance tests, disable enrolment verification and strict Z-reference validation:
-
-```bash
-sbt -Dfeatures.enrolment-verification-enabled=false -Dfeatures.strict-z-reference-validation-enabled=false run
-```
-
-Leave enrolment verification enabled for the functional `disa-returns-api-tests` suite.
+For Gatling performance tests, leave enrolment verification and agent authentication enabled. The suite uses test agent
+sessions with delegated enrolments for its Z-references.
 
 ## Running the test suite
 

@@ -16,52 +16,44 @@
 
 package models.common
 
-import uk.gov.hmrc.disareturnstestsupportapi.models.validators.{LooseZReferenceValidator, StrictZReferenceValidator}
+import uk.gov.hmrc.disareturnstestsupportapi.models.validators.RegexZReferenceValidator
 import utils.BaseUnitSpec
 import utils.TestConstants.validZReference
 
 class ZReferenceValidatorSpec extends BaseUnitSpec {
 
-  private val strictValidator      = new StrictZReferenceValidator
-  private val looseValidator       = new LooseZReferenceValidator
-  private val threeDigitZReference = "Z123"
-  private val fiveDigitZReference  = "Z12345"
+  private val validator = new RegexZReferenceValidator
 
   "ZReferenceValidator.isValid" should {
 
     "return true for valid ZRef format" in {
-      strictValidator.isValid(validZReference) shouldBe true
-      strictValidator.isValid("Z0000")         shouldBe true
-      strictValidator.isValid("Z9999")         shouldBe true
-      strictValidator.isValid("z1234")         shouldBe true
+      Seq(validZReference, "Z0000", "Z9999", "Z123456").foreach(reference => validator.isValid(reference) shouldBe true)
     }
 
     "return false for missing Z prefix" in {
-      strictValidator.isValid("1234")  shouldBe false
-      strictValidator.isValid("A1234") shouldBe false
-      strictValidator.isValid("|1234") shouldBe false
+      Seq("1234", "A1234", "|1234", "z1234").foreach(reference => validator.isValid(reference) shouldBe false)
     }
 
     "return false for incorrect length" in {
-      strictValidator.isValid(threeDigitZReference) shouldBe false
-      strictValidator.isValid(fiveDigitZReference)  shouldBe false
+      Seq("Z123", "Z12345", "Z1234567", "Z12345678").foreach(reference => validator.isValid(reference) shouldBe false)
     }
 
     "return false for non-numeric suffix" in {
-      strictValidator.isValid("Z12A4") shouldBe false
-      strictValidator.isValid("Zabcd") shouldBe false
+      validator.isValid("Z12A4") shouldBe false
+      validator.isValid("Zabcd") shouldBe false
     }
 
     "return false for empty" in {
-      strictValidator.isValid("") shouldBe false
+      validator.isValid("") shouldBe false
     }
+  }
 
-    "accept four to eight digits when strict validation is disabled" in {
-      looseValidator.isValid(validZReference)      shouldBe true
-      looseValidator.isValid(fiveDigitZReference)  shouldBe true
-      looseValidator.isValid("Z12345678")          shouldBe true
-      looseValidator.isValid(threeDigitZReference) shouldBe false
-      looseValidator.isValid("Z123456789")         shouldBe false
+  "ZReferenceValidator.normalise" should {
+    "trim and uppercase valid references and reject invalid ones" in {
+      validator.normalise(" z1234 ")     shouldBe Some("Z1234")
+      validator.normalise(" z123456 ")   shouldBe Some("Z123456")
+      validator.normalise(" z12345678 ") shouldBe None
+      validator.normalise(null)          shouldBe None
     }
   }
 }

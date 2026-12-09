@@ -39,12 +39,17 @@ class MonthlyReportingWindowOverrideController @Inject() (
     extends AbstractController(cc) {
 
   def set(zRef: String): Action[JsValue] = Action.async(StrictJsonBodyParser()) { implicit request =>
-    RequestParser.parseJson[ReportingWindowOverrideRequest](request.body) match {
+    val validatedRequest = for {
+      overrideRequest <- RequestParser.parseJson[ReportingWindowOverrideRequest](request.body)
+      validZRef <- Option(zRef)
+                     .filter(ref => ref == ref.trim)
+                     .flatMap(zReferenceValidator.normalise)
+                     .toRight(BadRequest(Json.toJson[ErrorResponse](InvalidZref)))
+    } yield (overrideRequest, validZRef)
+
+    validatedRequest match {
       case Left(errorResult) => Future.successful(errorResult)
-      case Right(overrideRequest) if !zReferenceValidator.isValid(zRef) =>
-        Future.successful(BadRequest(Json.toJson[ErrorResponse](InvalidZref)))
-      case Right(overrideRequest) =>
-        val validZRef = zRef.toUpperCase
+      case Right((overrideRequest, validZRef)) =>
         authAction(validZRef)
           .invokeBlock(
             request,
